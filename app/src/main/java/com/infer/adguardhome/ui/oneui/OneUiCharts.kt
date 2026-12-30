@@ -18,6 +18,11 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.KeyboardArrowLeft
+import androidx.compose.material.icons.rounded.KeyboardArrowRight
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -57,9 +62,10 @@ fun OneUiAreaLineChart(
     unitLabel: String = "ч",
 ) {
     val colors = OneUiTheme.colors
-    var selectedIndex by remember(series) { mutableIntStateOf(-1) }
     val pointCount = series.maxOfOrNull { it.values.size } ?: 0
-    val maxVal = max(1L, series.flatMap { it.values }.maxOrNull() ?: 1L)
+    var selectedIndex by remember(pointCount) { mutableIntStateOf(-1) }
+    val peak = series.flatMap { it.values }.maxOrNull() ?: 0L
+    val maxVal = max(1L, peak)
 
     Column(modifier = modifier.fillMaxWidth()) {
         // Legend & selected point value readout
@@ -75,6 +81,7 @@ fun OneUiAreaLineChart(
                     s.values.sum()
                 }
                 Row(
+                    modifier = Modifier.weight(1f),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
@@ -88,7 +95,8 @@ fun OneUiAreaLineChart(
                         text = "${s.label}: ${formatCompactCount(v)}",
                         style = MaterialTheme.typography.labelMedium,
                         color = colors.textSecondary,
-                        maxLines = 1,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
                     )
                 }
             }
@@ -112,6 +120,8 @@ fun OneUiAreaLineChart(
             return
         }
 
+        Text("Макс. ${formatCompactCount(peak)}", style = MaterialTheme.typography.labelSmall,
+            color = colors.textSecondary)
         Canvas(
             modifier = Modifier
                 .fillMaxWidth()
@@ -197,26 +207,42 @@ fun OneUiAreaLineChart(
         }
 
         Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(top = 4.dp),
+            modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
-            Text(
-                text = "-${pointCount}$unitLabel",
-                style = MaterialTheme.typography.labelSmall,
-                color = colors.textTertiary,
-            )
-            Text(
-                text = if (selectedIndex >= 0) "Интервал #${selectedIndex + 1}" else "Нажмите на график для деталей",
-                style = MaterialTheme.typography.labelSmall,
-                color = colors.textTertiary,
-            )
-            Text(
-                text = "Сейчас",
-                style = MaterialTheme.typography.labelSmall,
-                color = colors.textTertiary,
-            )
+            Text("−${pointCount - 1}$unitLabel", style = MaterialTheme.typography.labelSmall, color = colors.textSecondary)
+            Text("Сейчас", style = MaterialTheme.typography.labelSmall, color = colors.textSecondary)
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            IconButton(
+                enabled = selectedIndex != 0,
+                onClick = { selectedIndex = if (selectedIndex < 0) pointCount - 1 else selectedIndex - 1 },
+            ) {
+                Icon(Icons.Rounded.KeyboardArrowLeft, contentDescription = "Предыдущий интервал", tint = colors.textPrimary)
+            }
+            Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(
+                    text = if (selectedIndex < 0) "Весь период" else "Интервал ${selectedIndex + 1} из $pointCount",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = colors.textPrimary,
+                )
+                Text(
+                    text = if (selectedIndex < 0) "Нажмите на график или стрелку" else "Сбросить выбор",
+                    modifier = if (selectedIndex >= 0) Modifier.clickable { selectedIndex = -1 }.padding(8.dp) else Modifier,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = if (selectedIndex >= 0) colors.accent else colors.textSecondary,
+                )
+            }
+            IconButton(
+                enabled = selectedIndex != pointCount - 1,
+                onClick = { selectedIndex = if (selectedIndex < 0) 0 else selectedIndex + 1 },
+            ) {
+                Icon(Icons.Rounded.KeyboardArrowRight, contentDescription = "Следующий интервал", tint = colors.textPrimary)
+            }
         }
     }
 }

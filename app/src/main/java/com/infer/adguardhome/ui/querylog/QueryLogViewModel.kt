@@ -30,6 +30,7 @@ data class QueryLogUiState(
     val liveMode: Boolean = false,
     val error: String? = null,
     val message: String? = null,
+    val generation: Int = 0,
 )
 
 @HiltViewModel
@@ -43,10 +44,30 @@ class QueryLogViewModel @Inject constructor(
 
     private var searchJob: Job? = null
     private var liveJob: Job? = null
+    private var refreshJob: Job? = null
+    private var pageJob: Job? = null
+    private var requestEpoch = 0L
+
+    private fun invalidateRequests(): Long {
+        requestEpoch += 1
+        refreshJob?.cancel()
+        pageJob?.cancel()
+        return requestEpoch
+    }
+
+    private fun replaceResults(update: (QueryLogUiState) -> QueryLogUiState) {
+        invalidateRequests()
+        _uiState.update { state ->
+            update(state).copy(items = emptyList(), oldest = "", hasMore = false,
+                isLoading = true, isRefreshing = false, isLoadingMore = false, error = null)
+        }
+    }
 
     init {
         viewModelScope.launch {
             serverRepository.activeServer.collectLatest {
+                searchJob?.cancel()
+                replaceResults { state -> state.copy(generation = state.generation + 1, message = null) }
                 refresh()
             }
         }
@@ -54,14 +75,15 @@ class QueryLogViewModel @Inject constructor(
 
     fun applyInitialSearch(query: String) {
         if (query.isNotBlank() && query != _uiState.value.search) {
-            _uiState.update { it.copy(search = query) }
+            searchJob?.cancel()
+            replaceResults { it.copy(search = query) }
             refresh()
         }
     }
 
     fun onSearchChanged(query: String) {
-        _uiState.update { it.copy(search = query) }
         searchJob?.cancel()
+        replaceResults { it.copy(search = query) }
         searchJob = viewModelScope.launch {
             delay(350)
             refresh()
@@ -69,7 +91,9 @@ class QueryLogViewModel @Inject constructor(
     }
 
     fun onStatusFilterSelected(status: String) {
-        _uiState.update { it.copy(statusFilter = status) }
+        if (status == _uiState.value.statusFilter) return
+        searchJob?.cancel()
+        replaceResults { it.copy(statusFilter = status) }
         refresh()
     }
 
@@ -81,30 +105,35 @@ class QueryLogViewModel @Inject constructor(
             liveJob = viewModelScope.launch {
                 while (isActive) {
                     delay(4_000)
-                    refresh(silent = true)
+                    // Do not jump back to newest entries while the user is browsing older pages.
+                    if (_uiState.value.items.size <= 50 && searchJob?.isActive != true) {
+                        refresh(silent = true)
+                    }
                 }
             }
         }
     }
 
     fun refresh(silent: Boolean = false) {
+        if (silent && (refreshJob?.isActive == true || pageJob?.isActive == true)) return
         val current = _uiState.value
-        viewModelScope.launch {
-            if (!silent) {
-                _uiState.update {
-                    it.copy(
-                        isLoading = it.items.isEmpty(),
-                        isRefreshing = it.items.isNotEmpty(),
-                        error = null,
-                    )
-                }
-            }
+        val epoch = invalidateRequests()
+        _uiState.update {
+            it.copy(
+                isLoading = !silent && it.items.isEmpty(),
+                isRefreshing = !silent && it.items.isNotEmpty(),
+                isLoadingMore = false,
+                error = if (silent) it.error else null,
+            )
+        }
+        refreshJob = viewModelScope.launch {
             val res = repository.getQueryLog(
                 olderThan = null,
                 limit = 50,
                 search = current.search,
                 responseStatus = current.statusFilter,
             )
+            if (epoch != requestEpoch || !isActive) return@launch
             _uiState.update { state ->
                 if (res.isSuccess) {
                     val data = res.getOrNull()
@@ -130,15 +159,18 @@ class QueryLogViewModel @Inject constructor(
 
     fun loadMore() {
         val state = _uiState.value
-        if (state.isLoadingMore || !state.hasMore || state.oldest.isBlank()) return
-        viewModelScope.launch {
-            _uiState.update { it.copy(isLoadingMore = true) }
+        if (state.isLoading || state.isRefreshing || state.isLoadingMore ||
+            refreshJob?.isActive == true || !state.hasMore || state.oldest.isBlank()) return
+        val epoch = requestEpoch
+        _uiState.update { it.copy(isLoadingMore = true) }
+        pageJob = viewModelScope.launch {
             val res = repository.getQueryLog(
                 olderThan = state.oldest,
                 limit = 50,
                 search = state.search,
                 responseStatus = state.statusFilter,
             )
+            if (epoch != requestEpoch || !isActive) return@launch
             _uiState.update { cur ->
                 if (res.isSuccess) {
                     val data = res.getOrNull()
@@ -151,15 +183,17 @@ class QueryLogViewModel @Inject constructor(
                         isLoadingMore = false,
                     )
                 } else {
-                    cur.copy(isLoadingMore = false)
+                    cur.copy(isLoadingMore = false, error = res.exceptionOrNull()?.localizedMessage)
                 }
             }
         }
     }
 
     fun toggleDomainBlock(domain: String, block: Boolean) {
+        val generation = _uiState.value.generation
         viewModelScope.launch {
             val res = repository.toggleDomainRule(domain, block)
+            if (generation != _uiState.value.generation) return@launch
             _uiState.update {
                 it.copy(
                     message = if (res.isSuccess) {
@@ -173,8 +207,10 @@ class QueryLogViewModel @Inject constructor(
     }
 
     fun addRewrite(domain: String, answer: String) {
+        val generation = _uiState.value.generation
         viewModelScope.launch {
             val res = repository.addRewrite(RewriteEntryDto(domain.trim(), answer.trim()))
+            if (generation != _uiState.value.generation) return@launch
             _uiState.update {
                 it.copy(
                     message = if (res.isSuccess) "DNS-перезапись добавлена" else res.exceptionOrNull()?.localizedMessage
@@ -184,13 +220,18 @@ class QueryLogViewModel @Inject constructor(
     }
 
     fun clearLog() {
+        val generation = _uiState.value.generation
+        searchJob?.cancel()
+        invalidateRequests()
         viewModelScope.launch {
             val res = repository.clearQueryLog()
+            if (generation != _uiState.value.generation) return@launch
             if (res.isSuccess) {
-                _uiState.update { it.copy(items = emptyList(), oldest = "", message = "Журнал очищен") }
+                replaceResults { it.copy(message = "Журнал очищен") }
             } else {
                 _uiState.update { it.copy(message = res.exceptionOrNull()?.localizedMessage) }
             }
+            refresh()
         }
     }
 

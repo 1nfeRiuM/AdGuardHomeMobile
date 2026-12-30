@@ -1,6 +1,7 @@
 package com.infer.adguardhome.ui.dashboard
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -57,6 +58,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -70,6 +73,7 @@ import com.infer.adguardhome.ui.updater.AppUpdateViewModel
 @Composable
 fun DashboardScreen(
     onOpenServers: () -> Unit,
+    onOpenQuickActions: () -> Unit,
     onOpenQueryLogWithSearch: (String) -> Unit,
     viewModel: DashboardViewModel = hiltViewModel(),
     updateViewModel: AppUpdateViewModel = hiltViewModel(),
@@ -84,7 +88,7 @@ fun DashboardScreen(
     }
 
     var selectedTopTab by remember { mutableIntStateOf(0) }
-    var showPauseDialog by remember { mutableStateOf(false) }
+    var showPauseDialog by remember(state.activeServer?.id, state.activeServer?.buildBaseUrl()) { mutableStateOf(false) }
 
     val serverName = state.activeServer?.name ?: "AdGuard Home"
     val bundle = state.bundle
@@ -92,6 +96,7 @@ fun DashboardScreen(
     val stats = bundle?.stats
 
     val subtitleText = when {
+        state.error != null -> "Нет актуальной связи с сервером"
         status == null -> state.activeServer?.displayAddress() ?: "Подключение..."
         status.protectionEnabled -> "Защита активна  •  ${status.version}"
         status.protectionDisabledDuration > 0 -> "Защита на паузе  •  ${status.version}"
@@ -148,8 +153,8 @@ fun DashboardScreen(
             }
         },
         actions = {
-            IconButton(onClick = onOpenServers) {
-                Icon(Icons.Rounded.Dns, contentDescription = "Серверы", tint = colors.textPrimary)
+            IconButton(onClick = onOpenQuickActions) {
+                Icon(Icons.Rounded.Search, contentDescription = "Быстрые действия", tint = colors.textPrimary)
             }
             IconButton(onClick = { viewModel.refresh(recheckVersion = true) }) {
                 Icon(Icons.Rounded.Refresh, contentDescription = "Обновить", tint = colors.textPrimary)
@@ -238,17 +243,19 @@ fun DashboardScreen(
             // Master Protection Hero Card
             item {
                 val isProtected = status.protectionEnabled
-                val heroAccent = when {
+                val targetAccent = when {
                     isProtected -> colors.adGuardGreen
                     status.protectionDisabledDuration > 0 -> colors.warning
                     else -> colors.danger
                 }
-                val heroBg = when {
+                val targetBg = when {
                     isProtected -> colors.adGuardGreenContainer
                     status.protectionDisabledDuration > 0 -> colors.warningContainer
                     else -> colors.dangerContainer
                 }
 
+                val heroAccent by animateColorAsState(targetAccent, label = "protectionAccent")
+                val heroBg by animateColorAsState(targetBg, label = "protectionBackground")
                 OneUiGroupCard(contentPadding = PaddingValues(20.dp)) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -291,6 +298,8 @@ fun DashboardScreen(
                             checked = isProtected,
                             onCheckedChange = { enabled -> viewModel.setProtection(enabled) },
                             activeColor = colors.adGuardGreen,
+                            modifier = Modifier.semantics { contentDescription = "Защита DNS" },
+                            enabled = state.error == null,
                         )
                     }
 
@@ -345,48 +354,32 @@ fun DashboardScreen(
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(16.dp),
                     ) {
                         OneUiDonutRatio(
                             ratio = (blockedPct / 100.0).toFloat(),
                             accentColor = colors.danger,
                             centerTitle = String.format("%.1f%%", blockedPct),
                             centerSubtitle = "Блок",
-                            size = 92.dp,
+                            size = 88.dp,
                         )
-                        Spacer(Modifier.width(18.dp))
-                        Column(
-                            modifier = Modifier.weight(1f),
-                            verticalArrangement = Arrangement.spacedBy(10.dp),
-                        ) {
-                            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                KpiMiniTile(
-                                    label = "DNS-запросы",
-                                    value = formatCompactCount(total),
-                                    color = colors.accent,
-                                    modifier = Modifier.weight(1f),
-                                )
-                                KpiMiniTile(
-                                    label = "Заблокировано",
-                                    value = formatCompactCount(blocked),
-                                    color = colors.danger,
-                                    modifier = Modifier.weight(1f),
-                                )
-                            }
-                            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                KpiMiniTile(
-                                    label = "Угрозы / 18+",
-                                    value = "${stats.numReplacedSafeBrowsing} / ${stats.numReplacedParental}",
-                                    color = colors.warning,
-                                    modifier = Modifier.weight(1f),
-                                )
-                                KpiMiniTile(
-                                    label = "Отклик",
-                                    value = String.format("%.1f мс", avgMs),
-                                    color = colors.adGuardGreen,
-                                    modifier = Modifier.weight(1f),
-                                )
-                            }
+                        Column(Modifier.weight(1f)) {
+                            Text("DNS за выбранный период", style = MaterialTheme.typography.titleMedium,
+                                color = colors.textPrimary)
+                            Text("${formatCompactCount(blocked)} из ${formatCompactCount(total)} запросов заблокировано фильтрами",
+                                style = MaterialTheme.typography.bodyMedium, color = colors.textSecondary)
                         }
+                    }
+                    Spacer(Modifier.height(16.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        KpiMiniTile("DNS-запросы", formatCompactCount(total), colors.accent, Modifier.weight(1f))
+                        KpiMiniTile("Заблокировано", formatCompactCount(blocked), colors.danger, Modifier.weight(1f))
+                    }
+                    Spacer(Modifier.height(10.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        KpiMiniTile("Угрозы / 18+", "${stats.numReplacedSafeBrowsing} / ${stats.numReplacedParental}",
+                            colors.warning, Modifier.weight(1f))
+                        KpiMiniTile("Отклик", String.format("%.1f мс", avgMs), colors.adGuardGreen, Modifier.weight(1f))
                     }
                 }
             }

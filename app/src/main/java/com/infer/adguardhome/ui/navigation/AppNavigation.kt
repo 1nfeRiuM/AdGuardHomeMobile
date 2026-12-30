@@ -36,6 +36,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -152,7 +153,8 @@ private fun MainTabsShell(
 ) {
     val pagerState = rememberPagerState(initialPage = 0, pageCount = { TopLevelNavItems.size })
     val coroutineScope = rememberCoroutineScope()
-    var pendingQueryLogSearch by remember { mutableStateOf("") }
+    var pendingQueryLogSearch by rememberSaveable { mutableStateOf("") }
+    var showQuickActions by rememberSaveable { mutableStateOf(false) }
     var tabAnimJob by remember { mutableStateOf<Job?>(null) }
     val scrubProgress = remember { MutableStateFlow<Float?>(null) }
 
@@ -199,6 +201,7 @@ private fun MainTabsShell(
             when (page) {
                 0 -> DashboardScreen(
                     onOpenServers = onOpenServers,
+                    onOpenQuickActions = { showQuickActions = true },
                     onOpenQueryLogWithSearch = { query ->
                         pendingQueryLogSearch = query
                         animateToTab(1)
@@ -218,6 +221,27 @@ private fun MainTabsShell(
                     onOpenTlsSettings = onOpenTlsSettings,
                 )
             }
+        }
+
+        if (showQuickActions) {
+            QuickActionsSheet(
+                onDismiss = { showQuickActions = false },
+                onOpen = { action ->
+                    showQuickActions = false
+                    when (action) {
+                        QuickDestination.DASHBOARD -> animateToTab(0)
+                        QuickDestination.QUERY_LOG -> animateToTab(1)
+                        QuickDestination.FILTERS -> animateToTab(2)
+                        QuickDestination.CLIENTS -> animateToTab(3)
+                        QuickDestination.SETTINGS -> animateToTab(4)
+                        QuickDestination.SERVERS -> onOpenServers()
+                        QuickDestination.GENERAL -> onOpenGeneralSettings()
+                        QuickDestination.DNS -> onOpenDnsSettings()
+                        QuickDestination.DHCP -> onOpenDhcpSettings()
+                        QuickDestination.TLS -> onOpenTlsSettings()
+                    }
+                },
+            )
         }
 
         OneUiFloatingNavBar(

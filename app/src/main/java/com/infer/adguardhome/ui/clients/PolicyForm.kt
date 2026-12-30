@@ -70,3 +70,7 @@ internal data class PolicyForm(
             disabled, until, domains(allowed), domains(blocked), rewrites)
     }
 }
+
+/** Zero or negative limits are not caps; callers can present an unlimited state. */
+internal fun quotaFraction(used: Long, limit: Long): Float? =
+    if (limit <= 0L) null else (used.coerceAtLeast(0L).toDouble() / limit).coerceIn(0.0, 1.0).toFloat()

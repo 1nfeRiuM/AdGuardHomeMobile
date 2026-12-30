@@ -31,4 +31,5 @@
     <string name="nxdomain_retry_error_domain">Введите корректные публичные домены без масок и точки в конце.</string>
     <string name="nxdomain_retry_error_upstream">Используйте HTTPS URL с путём, без логина, пароля, параметров и фрагментов.</string>
     <string name="nxdomain_retry_error_duplicate">Дополнительные серверы должны отличаться.</string>
+    <string name="nxdomain_retry_restart_warning">Изменение этих параметров кратковременно перенастроит DNS и очистит его кэш.</string>
 </resources>

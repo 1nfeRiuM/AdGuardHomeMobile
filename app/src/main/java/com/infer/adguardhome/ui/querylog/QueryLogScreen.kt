@@ -83,9 +83,9 @@ fun QueryLogScreen(
     val clipboard = LocalClipboardManager.current
     val listState = rememberLazyListState()
 
-    var selectedEntry by remember { mutableStateOf<QueryLogItemDto?>(null) }
-    var showClearDialog by remember { mutableStateOf(false) }
-    var rewriteDomain by remember { mutableStateOf<String?>(null) }
+    var selectedEntry by remember(state.generation) { mutableStateOf<QueryLogItemDto?>(null) }
+    var showClearDialog by remember(state.generation) { mutableStateOf(false) }
+    var rewriteDomain by remember(state.generation) { mutableStateOf<String?>(null) }
 
     LaunchedEffect(initialSearch) {
         if (initialSearch.isNotBlank()) {
@@ -112,7 +112,11 @@ fun QueryLogScreen(
 
     OneUiCollapsingScaffold(
         title = "Журнал запросов",
-        subtitle = "${state.items.size} записей" + if (state.liveMode) "  •  LIVE" else "",
+        subtitle = "${state.items.size} записей" + when {
+            state.liveMode && state.items.size > 50 -> "  •  LIVE на паузе"
+            state.liveMode -> "  •  LIVE"
+            else -> ""
+        },
         listState = listState,
         isRefreshing = state.isRefreshing,
         onRefresh = { viewModel.refresh() },
@@ -120,7 +124,7 @@ fun QueryLogScreen(
             IconButton(onClick = { viewModel.toggleLiveMode() }) {
                 Icon(
                     imageVector = if (state.liveMode) Icons.Rounded.StopCircle else Icons.Rounded.PlayCircleOutline,
-                    contentDescription = "Live-режим",
+                    contentDescription = if (state.liveMode) "Остановить автообновление" else "Включить автообновление",
                     tint = if (state.liveMode) colors.adGuardGreen else colors.textPrimary,
                 )
             }

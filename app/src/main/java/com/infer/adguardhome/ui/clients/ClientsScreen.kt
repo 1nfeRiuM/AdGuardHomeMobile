@@ -1,5 +1,7 @@
 package com.infer.adguardhome.ui.clients
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -17,6 +19,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Computer
+import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Devices
 import androidx.compose.material.icons.rounded.PhoneAndroid
@@ -28,6 +31,7 @@ import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -40,14 +44,20 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.infer.adguardhome.data.api.BlockedServiceDto
 import com.infer.adguardhome.data.api.ClientDto
 import com.infer.adguardhome.data.api.DnsPolicy
+import com.infer.adguardhome.data.api.PolicyUsage
 import com.infer.adguardhome.data.api.SafeSearchConfigDto
 import com.infer.adguardhome.ui.oneui.*
+import java.time.OffsetDateTime
+import java.time.ZoneOffset
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -138,6 +148,20 @@ fun ClientsScreen(
                 dividerStartIndent = 72.dp,
             ) { _, client ->
                 val summary = buildString {
+                    client.policy?.let { policy ->
+                        val stateLabel = when {
+                            policy.disabled -> "DNS отключён"
+                            policy.expires.isNotBlank() && runCatching {
+                                !OffsetDateTime.parse(policy.expires).isAfter(OffsetDateTime.now())
+                            }.getOrDefault(false) -> "Срок истёк"
+                            else -> null
+                        }
+                        stateLabel?.let { append("$it  •  ") }
+                        if (policy.rate > 0) append("${policy.rate} запр/с  •  ")
+                        if (policy.daily > 0 && client.usage != null) {
+                            append("Сегодня ${client.usage.today}/${policy.daily}  •  ")
+                        }
+                    }
                     append(client.ids.joinToString(", "))
                     if (!client.useGlobalSettings) append("  •  Свои настройки")
                     if (!client.useGlobalBlockedServices && client.blockedServices.isNotEmpty()) {
@@ -236,6 +260,8 @@ private fun ClientEditorSheet(
     onSave: (ClientDto) -> Unit,
 ) {
     val colors = OneUiTheme.colors
+    val clipboard = LocalClipboardManager.current
+    var copiedHost by remember(initial) { mutableStateOf<String?>(null) }
     var name by remember(initial) { mutableStateOf(initial.name) }
     var idsText by remember(initial) { mutableStateOf(initial.ids.joinToString("\n")) }
     var tags by remember(initial) { mutableStateOf(initial.tags.toSet()) }
@@ -292,7 +318,7 @@ private fun ClientEditorSheet(
                         subtitle = if (expanded) "Свернуть настройки" else "Показать лимиты и правила ClientID",
                         checked = expanded, onCheckedChange = { expanded = it },
                     )
-                    if (expanded) {
+                    AnimatedVisibility(visible = expanded) {
                         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                             Text("Только для ClientID в DoT, DoH и DoQ. IP и MAC не участвуют.",
                                 color = colors.textSecondary)
@@ -301,25 +327,48 @@ private fun ClientEditorSheet(
                             })
                             if (state.dotServer.isNotBlank()) {
                                 idsText.lines().map(String::trim).filter(clientLabel::matches).forEach { id ->
-                                    Text("DoT · удерживайте для копирования", color = colors.textSecondary)
-                                    androidx.compose.foundation.text.selection.SelectionContainer {
-                                        Text("$id.${state.dotServer}", color = colors.textPrimary)
-                                    }
+                                    val host = "$id.${state.dotServer}"
+                                    OneUiListRow(
+                                        title = if (copiedHost == host) "DoT · скопировано" else "Адрес DoT",
+                                        subtitle = host,
+                                        trailing = {
+                                            IconButton(onClick = {
+                                                clipboard.setText(AnnotatedString(host))
+                                                copiedHost = host
+                                            }) {
+                                                Icon(Icons.Rounded.ContentCopy, contentDescription = "Скопировать адрес DoT",
+                                                    tint = colors.accent)
+                                            }
+                                        },
+                                    )
                                 }
                             }
-                            initial.usage?.let {
-                                Text("Принято ${it.accepted} · отклонено ${it.rejected}\nСегодня ${it.today} · в этом месяце ${it.month} (UTC)",
-                                    color = colors.textPrimary)
+                            initial.usage?.let { usage ->
+                                ClientQuotaSummary(initial.policy ?: DnsPolicy(), usage)
                             }
                             OneUiSwitchRow(title = "Отключить клиента", checked = form.disabled,
                                 onCheckedChange = { form = form.copy(disabled = it) })
                             Text("0 снимает лимит. При burst = 0 используется скорость.", color = colors.textSecondary)
+                            Text("Скорость и квоты", style = MaterialTheme.typography.titleMedium, color = colors.textPrimary)
                             OneUiTextField(form.rate, { form = form.copy(rate = it) }, "Запросов в секунду")
                             OneUiTextField(form.burst, { form = form.copy(burst = it) }, "Запас запросов (burst)")
                             OneUiTextField(form.daily, { form = form.copy(daily = it) }, "Квота на сутки")
                             OneUiTextField(form.monthly, { form = form.copy(monthly = it) }, "Квота на месяц")
                             OneUiTextField(form.expires, { form = form.copy(expires = it) }, "Действует до (RFC3339)",
                                 placeholder = "2027-01-01T00:00:00Z")
+                            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                items(listOf(1L, 7L, 30L)) { days ->
+                                    OneUiFilterChip(label = "$days дн.", selected = false, onClick = {
+                                        form = form.copy(expires = OffsetDateTime.now(ZoneOffset.UTC)
+                                            .plusDays(days).withNano(0).toInstant().toString())
+                                    })
+                                }
+                                item {
+                                    OneUiFilterChip(label = "Без срока", selected = form.expires.isBlank(),
+                                        onClick = { form = form.copy(expires = "") })
+                                }
+                            }
+                            Text("Домены и перезаписи", style = MaterialTheme.typography.titleMedium, color = colors.textPrimary)
                             Text("По одному домену в строке, например example.org или *.example.org", color = colors.textSecondary)
                             OneUiTextField(form.allowed, { form = form.copy(allowed = it) }, "Разрешённые домены", singleLine = false)
                             OneUiTextField(form.blocked, { form = form.copy(blocked = it) }, "Заблокированные домены", singleLine = false)
@@ -463,4 +512,48 @@ private fun clientIconForTags(tags: List<String>): ImageVector = when {
     tags.any { it.contains("tv") } -> Icons.Rounded.Tv
     tags.any { it.contains("pc") || it.contains("laptop") || it.contains("windows") || it.contains("macos") } -> Icons.Rounded.Computer
     else -> Icons.Rounded.Devices
+}
+
+@Composable
+private fun ClientQuotaSummary(policy: DnsPolicy, usage: PolicyUsage) {
+    val colors = OneUiTheme.colors
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Text("Использование (UTC)", style = MaterialTheme.typography.titleMedium, color = colors.textPrimary)
+        Text("Принято: ${usage.accepted} · отклонено: ${usage.rejected}",
+            style = MaterialTheme.typography.bodyMedium, color = colors.textSecondary)
+        Text("Действующие лимиты на сервере", style = MaterialTheme.typography.labelSmall, color = colors.textSecondary)
+        QuotaProgress("Сегодня", usage.today, policy.daily)
+        QuotaProgress("За месяц", usage.month, policy.monthly)
+    }
+}
+
+@Composable
+private fun QuotaProgress(label: String, used: Long, limit: Long) {
+    val colors = OneUiTheme.colors
+    val ratio = quotaFraction(used, limit)
+    val color = when {
+        ratio == null -> colors.textPrimary
+        ratio >= 1f -> colors.danger
+        ratio >= 0.8f -> colors.warning
+        else -> colors.adGuardGreen
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+        Text(
+            text = if (ratio == null) "$label: $used (без лимита)" else "$label: $used / $limit",
+            style = MaterialTheme.typography.bodyMedium,
+            color = color,
+        )
+        if (ratio != null) {
+            val progress by animateFloatAsState(ratio, label = "quota")
+            LinearProgressIndicator(
+                progress = { progress },
+                modifier = Modifier.fillMaxWidth(),
+                color = color,
+                trackColor = colors.divider,
+            )
+        }
+    }
 }

@@ -437,6 +437,12 @@ fun DnsSettingsScreen(
                         color = colors.textSecondary,
                         style = MaterialTheme.typography.bodySmall,
                     )
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        text = stringResource(R.string.nxdomain_retry_restart_warning),
+                        color = colors.textSecondary,
+                        style = MaterialTheme.typography.bodySmall,
+                    )
                     retryError?.let { error ->
                         Spacer(Modifier.height(8.dp))
                         Text(

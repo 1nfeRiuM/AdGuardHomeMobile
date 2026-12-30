@@ -31,4 +31,5 @@
     <string name="nxdomain_retry_error_domain">Use valid public domain names without a wildcard or trailing dot.</string>
     <string name="nxdomain_retry_error_upstream">Use HTTPS URLs with a path, without credentials, query parameters, or fragments.</string>
     <string name="nxdomain_retry_error_duplicate">The additional upstreams must be different.</string>
+    <string name="nxdomain_retry_restart_warning">Changing these settings briefly reconfigures DNS and clears the DNS cache.</string>
 </resources>

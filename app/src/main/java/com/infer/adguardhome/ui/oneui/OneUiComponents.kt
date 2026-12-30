@@ -14,6 +14,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -76,6 +77,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -315,14 +321,17 @@ fun OneUiSwitch(
             .height(28.dp)
             .clip(CircleShape)
             .background(trackColor)
-            .clickable(
+            .toggleable(
+                value = checked,
                 enabled = enabled,
+                role = Role.Switch,
                 indication = null,
                 interactionSource = remember { MutableInteractionSource() },
-            ) {
-                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                onCheckedChange(!checked)
-            }
+                onValueChange = { value ->
+                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                    onCheckedChange(value)
+                },
+            )
             .padding(3.dp),
         contentAlignment = Alignment.CenterStart,
     ) {
@@ -618,17 +627,17 @@ fun OneUiSearchBar(
                 singleLine = true,
                 textStyle = MaterialTheme.typography.bodyMedium.copy(color = colors.textPrimary),
                 cursorBrush = SolidColor(colors.accent),
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth().semantics { contentDescription = placeholder },
             )
         }
         if (query.isNotEmpty()) {
             IconButton(
                 onClick = { onQueryChange("") },
-                modifier = Modifier.size(28.dp),
+                modifier = Modifier.size(48.dp),
             ) {
                 Icon(
                     imageVector = Icons.Rounded.Close,
-                    contentDescription = "Clear",
+                    contentDescription = "Очистить поиск",
                     tint = colors.textSecondary,
                     modifier = Modifier.size(18.dp),
                 )
@@ -651,14 +660,18 @@ fun OneUiFilterChip(
         label = "chipBg",
     )
     val fg by animateColorAsState(
-        targetValue = if (selected) Color.White else colors.textSecondary,
+        targetValue = if (selected) {
+            if (selectedColor.luminance() > 0.179f) Color.Black else Color.White
+        } else colors.textSecondary,
         label = "chipFg",
     )
     Box(
         modifier = modifier
             .clip(OneUiPillShape)
             .background(bg)
-            .clickable(onClick = onClick)
+            .clickable(role = Role.Button, onClick = onClick)
+            .semantics { this.selected = selected }
+            .defaultMinSize(minHeight = 40.dp)
             .padding(horizontal = 14.dp, vertical = 8.dp),
         contentAlignment = Alignment.Center,
     ) {

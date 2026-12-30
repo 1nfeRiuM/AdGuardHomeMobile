@@ -8,6 +8,7 @@ import com.infer.adguardhome.data.repository.AdGuardRepository
 import com.infer.adguardhome.data.repository.DashboardBundle
 import com.infer.adguardhome.data.repository.ServerRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -38,24 +39,21 @@ class DashboardViewModel @Inject constructor(
     private val _uiState = MutableStateFlow(DashboardUiState())
     val uiState: StateFlow<DashboardUiState> = _uiState.asStateFlow()
 
-    private var versionCheckedForServerId: Long? = null
+    private var generation = 0L
+    private var refreshJob: Job? = null
+    private var versionJob: Job? = null
+    private var versionChecked = false
 
     init {
         viewModelScope.launch {
             serverRepository.ensureDefaultDemoIfEmpty()
             serverRepository.activeServer.collectLatest { server ->
-                val serverChanged = _uiState.value.activeServer?.id != server?.id
-                _uiState.update {
-                    it.copy(
-                        activeServer = server,
-                        bundle = if (serverChanged) null else it.bundle,
-                    )
-                }
-                refresh(silent = false, recheckVersion = false)
-                if (server != null && versionCheckedForServerId != server.id) {
-                    versionCheckedForServerId = server.id
-                    checkVersionInBackground(recheckNow = false)
-                }
+                generation += 1
+                refreshJob?.cancel()
+                versionJob?.cancel()
+                versionChecked = false
+                _uiState.value = DashboardUiState(activeServer = server)
+                refresh()
             }
         }
         viewModelScope.launch {
@@ -71,8 +69,12 @@ class DashboardViewModel @Inject constructor(
     }
 
     private fun checkVersionInBackground(recheckNow: Boolean) {
-        viewModelScope.launch {
+        val requestGeneration = generation
+        versionJob?.cancel()
+        versionJob = viewModelScope.launch {
             val ver = repository.getVersionInfo(recheckNow).getOrNull() ?: return@launch
+            if (requestGeneration != generation || !isActive) return@launch
+            versionChecked = true
             _uiState.update { state ->
                 val b = state.bundle ?: return@update state
                 state.copy(bundle = b.copy(versionInfo = ver))
@@ -81,7 +83,10 @@ class DashboardViewModel @Inject constructor(
     }
 
     fun refresh(silent: Boolean = false, recheckVersion: Boolean = false) {
-        viewModelScope.launch {
+        if (silent && refreshJob?.isActive == true) return
+        val requestGeneration = generation
+        refreshJob?.cancel()
+        refreshJob = viewModelScope.launch {
             if (!silent) {
                 _uiState.update {
                     it.copy(
@@ -92,6 +97,7 @@ class DashboardViewModel @Inject constructor(
                 }
             }
             val result = repository.getDashboardBundle(recheckVersion = false)
+            if (requestGeneration != generation || !isActive) return@launch
             _uiState.update { state ->
                 if (result.isSuccess) {
                     val fresh = result.getOrNull()
@@ -109,15 +115,17 @@ class DashboardViewModel @Inject constructor(
                     )
                 }
             }
-            if (recheckVersion) {
-                checkVersionInBackground(recheckNow = true)
+            if (result.isSuccess && (recheckVersion || (!versionChecked && versionJob?.isActive != true))) {
+                checkVersionInBackground(recheckNow = recheckVersion)
             }
         }
     }
 
     fun setProtection(enabled: Boolean, durationMs: Long? = null) {
+        val requestGeneration = generation
         viewModelScope.launch {
             val res = repository.setProtection(enabled, durationMs)
+            if (requestGeneration != generation) return@launch
             if (res.isSuccess) {
                 val msg = when {
                     enabled -> "Защита включена"
@@ -125,7 +133,7 @@ class DashboardViewModel @Inject constructor(
                     else -> "Защита отключена"
                 }
                 _uiState.update { it.copy(snackbarMessage = msg) }
-                refresh(silent = true)
+                refresh()
             } else {
                 _uiState.update { it.copy(snackbarMessage = res.exceptionOrNull()?.localizedMessage ?: "Ошибка") }
             }
@@ -134,53 +142,67 @@ class DashboardViewModel @Inject constructor(
 
     fun toggleFiltering(enabled: Boolean) {
         val interval = _uiState.value.bundle?.filtering?.interval ?: 24
+        val requestGeneration = generation
         viewModelScope.launch {
-            repository.setFilteringConfig(enabled, interval).onFailure { err ->
+            val res = repository.setFilteringConfig(enabled, interval)
+            if (requestGeneration != generation) return@launch
+            res.onFailure { err ->
                 _uiState.update { it.copy(snackbarMessage = err.localizedMessage) }
             }
-            refresh(silent = true)
+            refresh()
         }
     }
 
     fun toggleSafeBrowsing(enabled: Boolean) {
+        val requestGeneration = generation
         viewModelScope.launch {
-            repository.setSafeBrowsing(enabled).onFailure { err ->
+            val res = repository.setSafeBrowsing(enabled)
+            if (requestGeneration != generation) return@launch
+            res.onFailure { err ->
                 _uiState.update { it.copy(snackbarMessage = err.localizedMessage) }
             }
-            refresh(silent = true)
+            refresh()
         }
     }
 
     fun toggleParental(enabled: Boolean) {
+        val requestGeneration = generation
         viewModelScope.launch {
-            repository.setParental(enabled).onFailure { err ->
+            val res = repository.setParental(enabled)
+            if (requestGeneration != generation) return@launch
+            res.onFailure { err ->
                 _uiState.update { it.copy(snackbarMessage = err.localizedMessage) }
             }
-            refresh(silent = true)
+            refresh()
         }
     }
 
     fun toggleSafeSearch(enabled: Boolean) {
         val current = _uiState.value.bundle?.safeSearch ?: return
+        val requestGeneration = generation
         viewModelScope.launch {
-            repository.setSafeSearch(current.copy(enabled = enabled)).onFailure { err ->
+            val res = repository.setSafeSearch(current.copy(enabled = enabled))
+            if (requestGeneration != generation) return@launch
+            res.onFailure { err ->
                 _uiState.update { it.copy(snackbarMessage = err.localizedMessage) }
             }
-            refresh(silent = true)
+            refresh()
         }
     }
 
     fun triggerServerUpdate() {
+        val requestGeneration = generation
         viewModelScope.launch {
             _uiState.update { it.copy(isUpdatingServer = true) }
             val res = repository.triggerUpdate()
+            if (requestGeneration != generation) return@launch
             _uiState.update {
                 it.copy(
                     isUpdatingServer = false,
                     snackbarMessage = if (res.isSuccess) "Обновление AdGuard Home запущено" else res.exceptionOrNull()?.localizedMessage,
                 )
             }
-            refresh(silent = true)
+            refresh()
         }
     }
 
