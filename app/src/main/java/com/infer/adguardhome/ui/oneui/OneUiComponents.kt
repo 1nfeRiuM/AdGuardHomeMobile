@@ -653,6 +653,8 @@ fun OneUiFilterChip(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     selectedColor: Color = OneUiTheme.colors.accent,
+    enabled: Boolean = true,
+    horizontalPadding: Dp = 14.dp,
 ) {
     val colors = OneUiTheme.colors
     val bg by animateColorAsState(
@@ -669,16 +671,16 @@ fun OneUiFilterChip(
         modifier = modifier
             .clip(OneUiPillShape)
             .background(bg)
-            .clickable(role = Role.Button, onClick = onClick)
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
             .semantics { this.selected = selected }
             .defaultMinSize(minHeight = 40.dp)
-            .padding(horizontal = 14.dp, vertical = 8.dp),
+            .padding(horizontal = horizontalPadding, vertical = 8.dp),
         contentAlignment = Alignment.Center,
     ) {
         Text(
             text = label,
             style = MaterialTheme.typography.labelMedium,
-            color = fg,
+            color = if (enabled) fg else colors.textTertiary,
             maxLines = 1,
         )
     }

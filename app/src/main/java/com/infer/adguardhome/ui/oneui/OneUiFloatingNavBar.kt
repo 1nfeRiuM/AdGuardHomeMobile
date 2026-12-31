@@ -106,7 +106,7 @@ fun OneUiFloatingNavBar(
         Surface(
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(30.dp),
-            color = colors.navBarBackground,
+            color = colors.navBarBackground.copy(alpha = 1f),
             tonalElevation = 0.dp,
             shadowElevation = if (colors.isDark) 14.dp else 8.dp,
             border = BorderStroke(0.6.dp, colors.border.copy(alpha = 0.85f)),

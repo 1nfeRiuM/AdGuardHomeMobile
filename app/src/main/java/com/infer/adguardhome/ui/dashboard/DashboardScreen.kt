@@ -1,19 +1,13 @@
 package com.infer.adguardhome.ui.dashboard
 
-import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideOutHorizontally
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -22,23 +16,17 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Block
-import androidx.compose.material.icons.rounded.Dns
 import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.FamilyRestroom
 import androidx.compose.material.icons.rounded.FilterAlt
-import androidx.compose.material.icons.rounded.GppBad
 import androidx.compose.material.icons.rounded.PauseCircleOutline
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Security
 import androidx.compose.material.icons.rounded.Shield
-import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -48,7 +36,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -56,7 +43,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -70,6 +56,7 @@ import com.infer.adguardhome.ui.updater.AppUpdateBannerCard
 import com.infer.adguardhome.ui.updater.AppUpdateBottomSheet
 import com.infer.adguardhome.ui.updater.AppUpdateViewModel
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun DashboardScreen(
     onOpenServers: () -> Unit,
@@ -87,8 +74,8 @@ fun DashboardScreen(
         updateViewModel.autoCheckIfEnabled()
     }
 
-    var selectedTopTab by remember { mutableIntStateOf(0) }
     var showPauseDialog by remember(state.activeServer?.id, state.activeServer?.buildBaseUrl()) { mutableStateOf(false) }
+    val serverKey = state.activeServer?.id to state.activeServer?.buildBaseUrl()
 
     val serverName = state.activeServer?.name ?: "AdGuard Home"
     val bundle = state.bundle
@@ -241,7 +228,7 @@ fun DashboardScreen(
             }
 
             // Master Protection Hero Card
-            item {
+            item(key = "protection") {
                 val isProtected = status.protectionEnabled
                 val targetAccent = when {
                     isProtected -> colors.adGuardGreen
@@ -303,80 +290,67 @@ fun DashboardScreen(
                         )
                     }
 
-                    Spacer(Modifier.height(14.dp))
-
-                    // Quick Pause Pills (One UI reachability strip)
-                    val pausePresets = listOf(
-                        "30 сек" to 30_000L,
-                        "1 мин" to 60_000L,
-                        "10 мин" to 600_000L,
-                        "1 час" to 3_600_000L,
-                    )
-                    LazyRow(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        item {
-                            OneUiStatusPill(
-                                text = "Пауза:",
-                                color = colors.textSecondary,
-                                containerColor = Color.Transparent,
-                                icon = Icons.Rounded.PauseCircleOutline,
-                            )
-                        }
-                        items(pausePresets) { (label, ms) ->
-                            OneUiFilterChip(
-                                label = label,
+                    Spacer(Modifier.height(10.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Icon(Icons.Rounded.PauseCircleOutline, contentDescription = null,
+                            tint = colors.textSecondary, modifier = Modifier.size(16.dp))
+                        Text("Пауза защиты", color = colors.textSecondary, style = MaterialTheme.typography.labelMedium)
+                    }
+                    Spacer(Modifier.height(5.dp))
+                    val pausePresets = listOf("30 сек" to 30_000L, "1 мин" to 60_000L,
+                        "10 мин" to 600_000L, "1 час" to 3_600_000L)
+                    // Wrap instead of clipping the final preset on narrow displays.
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        pausePresets.forEach { (label, ms) ->
+                            OneUiFilterChip(label = label,
                                 selected = !isProtected && status.protectionDisabledDuration == ms,
-                                selectedColor = colors.warning,
-                                onClick = { viewModel.setProtection(enabled = false, durationMs = ms) },
-                            )
+                                selectedColor = colors.warning, enabled = state.error == null, horizontalPadding = 8.dp,
+                                onClick = { viewModel.setProtection(enabled = false, durationMs = ms) })
                         }
-                        item {
-                            OneUiFilterChip(
-                                label = "Ещё...",
-                                selected = false,
-                                onClick = { showPauseDialog = true },
-                            )
-                        }
+                        OneUiFilterChip(label = "Ещё", selected = false, enabled = state.error == null, horizontalPadding = 8.dp,
+                            onClick = { showPauseDialog = true })
                     }
                 }
             }
 
-            // KPI Summary Grid + Blocked Ratio Donut
-            item {
+            // Compact DNS summary: display counts once, with the ratio and period as context.
+            item(key = "dns_summary") {
                 val total = stats.numDnsQueries
                 val blocked = stats.numBlockedFiltering
                 val blockedPct = if (total > 0) (blocked * 100.0 / total) else 0.0
                 val avgMs = stats.avgProcessingTime * 1000.0
 
-                OneUiGroupCard(contentPadding = PaddingValues(18.dp)) {
+                OneUiGroupCard(contentPadding = PaddingValues(14.dp)) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(16.dp),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
+                        Column(Modifier.weight(1f)) {
+                            Text("Сводка DNS", style = MaterialTheme.typography.titleLarge,
+                                color = colors.textPrimary)
+                            Text(dnsPeriodLabel(stats.dnsQueries.size, stats.timeUnits),
+                                style = MaterialTheme.typography.labelMedium, color = colors.textSecondary)
+                            Spacer(Modifier.height(5.dp))
+                            Text("Доля блокировок", style = MaterialTheme.typography.bodySmall,
+                                color = colors.textSecondary)
+                        }
                         OneUiDonutRatio(
                             ratio = (blockedPct / 100.0).toFloat(),
                             accentColor = colors.danger,
                             centerTitle = String.format("%.1f%%", blockedPct),
-                            centerSubtitle = "Блок",
-                            size = 88.dp,
+                            centerSubtitle = "",
+                            size = 72.dp,
                         )
-                        Column(Modifier.weight(1f)) {
-                            Text("DNS за выбранный период", style = MaterialTheme.typography.titleMedium,
-                                color = colors.textPrimary)
-                            Text("${formatCompactCount(blocked)} из ${formatCompactCount(total)} запросов заблокировано фильтрами",
-                                style = MaterialTheme.typography.bodyMedium, color = colors.textSecondary)
-                        }
                     }
-                    Spacer(Modifier.height(16.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        KpiMiniTile("DNS-запросы", formatCompactCount(total), colors.accent, Modifier.weight(1f))
-                        KpiMiniTile("Заблокировано", formatCompactCount(blocked), colors.danger, Modifier.weight(1f))
+                    Spacer(Modifier.height(8.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        KpiMiniTile("Запросы", formatCompactCount(total), colors.accent, Modifier.weight(1f))
+                        KpiMiniTile("Блокировки", formatCompactCount(blocked), colors.danger, Modifier.weight(1f))
                     }
-                    Spacer(Modifier.height(10.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Spacer(Modifier.height(8.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         KpiMiniTile("Угрозы / 18+", "${stats.numReplacedSafeBrowsing} / ${stats.numReplacedParental}",
                             colors.warning, Modifier.weight(1f))
                         KpiMiniTile("Отклик", String.format("%.1f мс", avgMs), colors.adGuardGreen, Modifier.weight(1f))
@@ -385,21 +359,23 @@ fun DashboardScreen(
             }
 
             // Interactive Time-Series Chart
-            item {
-                OneUiSectionHeader("Статистика запросов")
-                OneUiGroupCard(contentPadding = PaddingValues(18.dp)) {
+            item(key = "dns_chart") {
+                OneUiSectionHeader("Динамика запросов")
+                OneUiGroupCard(contentPadding = PaddingValues(14.dp)) {
                     OneUiAreaLineChart(
                         series = listOf(
                             ChartSeries("Запросы", stats.dnsQueries, colors.accent),
                             ChartSeries("Блокировки", stats.blockedFiltering, colors.danger),
                         ),
+                        height = 136.dp,
                         unitLabel = if (stats.timeUnits == "days") "д" else "ч",
+                        seriesKey = serverKey,
                     )
                 }
             }
 
             // Quick Protection Modules
-            item {
+            item(key = "protection_modules") {
                 OneUiSectionHeader("Модули защиты")
                 OneUiGroupCard {
                     OneUiSwitchRow(
@@ -443,64 +419,8 @@ fun DashboardScreen(
                 }
             }
 
-            // Top Lists Card
-            item {
-                OneUiSectionHeader("Топ активности")
-                OneUiSegmentedControl(
-                    options = listOf("Запросы", "Блоки", "Клиенты", "Апстримы"),
-                    selectedIndex = selectedTopTab,
-                    onSelect = { selectedTopTab = it },
-                )
-                Spacer(Modifier.height(10.dp))
-
-                AnimatedContent(
-                    targetState = selectedTopTab,
-                    transitionSpec = {
-                        val dir = if (targetState >= initialState) 1 else -1
-                        (slideInHorizontally(tween(220, easing = FastOutSlowInEasing)) { (it * 0.14f * dir).toInt() } +
-                            fadeIn(tween(180))) togetherWith
-                            (slideOutHorizontally(tween(200, easing = FastOutSlowInEasing)) { (-it * 0.10f * dir).toInt() } +
-                                fadeOut(tween(150)))
-                    },
-                    label = "topActivityTab",
-                ) { tabIdx ->
-                    val rows: List<Pair<String, Long>> = when (tabIdx) {
-                        0 -> stats.topQueriedDomains.mapNotNull { it.entries.firstOrNull()?.toPair() }
-                        1 -> stats.topBlockedDomains.mapNotNull { it.entries.firstOrNull()?.toPair() }
-                        2 -> stats.topClients.mapNotNull { it.entries.firstOrNull()?.toPair() }
-                        else -> stats.topUpstreamsResponses.mapNotNull { it.entries.firstOrNull()?.toPair() }
-                    }
-                    val barColor = when (tabIdx) {
-                        0 -> colors.accent
-                        1 -> colors.danger
-                        2 -> colors.adGuardGreen
-                        else -> colors.purple
-                    }
-                    val maxVal = (rows.maxOfOrNull { it.second } ?: 1L).coerceAtLeast(1L)
-
-                    OneUiGroupCard {
-                        if (rows.isEmpty()) {
-                            OneUiEmptyState(
-                                icon = if (tabIdx == 1) Icons.Rounded.Block else Icons.Rounded.Speed,
-                                title = "Пока пусто",
-                                subtitle = "Статистика появится после первых DNS-запросов",
-                            )
-                        } else {
-                            rows.take(8).forEachIndexed { idx, (name, count) ->
-                                OneUiHorizontalBarItem(
-                                    label = name,
-                                    valueText = formatCompactCount(count),
-                                    fraction = count.toFloat() / maxVal.toFloat(),
-                                    barColor = barColor,
-                                    onClick = if (tabIdx != 3) {
-                                        { onOpenQueryLogWithSearch(name) }
-                                    } else null,
-                                )
-                                if (idx < rows.take(8).lastIndex) OneUiDivider()
-                            }
-                        }
-                    }
-                }
+            item(key = "top_activity") {
+                DashboardTopActivity(stats = stats, serverKey = serverKey, onOpenQueryLogWithSearch = onOpenQueryLogWithSearch)
             }
         }
     }
@@ -548,7 +468,7 @@ private fun KpiMiniTile(
         modifier = modifier
             .clip(RoundedCornerShape(16.dp))
             .background(colors.cardElevated)
-            .padding(horizontal = 12.dp, vertical = 10.dp),
+            .padding(horizontal = 11.dp, vertical = 8.dp),
     ) {
         Text(
             text = label,
@@ -557,13 +477,14 @@ private fun KpiMiniTile(
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
-        Spacer(Modifier.height(3.dp))
+        Spacer(Modifier.height(2.dp))
         Text(
             text = value,
-            style = MaterialTheme.typography.titleMedium,
+            style = MaterialTheme.typography.titleLarge,
             color = color,
             fontWeight = FontWeight.Bold,
             maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
         )
     }
 }
