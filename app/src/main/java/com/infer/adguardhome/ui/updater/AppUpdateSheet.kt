@@ -62,7 +62,7 @@ fun AppUpdateBannerCard(
             Spacer(Modifier.width(12.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = "Обновление приложения v${update.versionName}",
+                    text = if (update.prerelease) "Бета-обновление v${update.versionName}" else "Обновление приложения v${update.versionName}",
                     style = MaterialTheme.typography.titleSmall,
                     color = colors.textPrimary,
                     fontWeight = FontWeight.SemiBold,
@@ -125,6 +125,7 @@ fun AppUpdateBottomSheet(
                     Text(
                         text = buildString {
                             append("v${BuildConfig.VERSION_NAME} → v${update.versionName}")
+                            if (update.prerelease) append("  •  Бета")
                             if (update.apkSizeBytes > 0) {
                                 append("  •  ")
                                 append(formatSizeMb(update.apkSizeBytes))
@@ -133,6 +134,13 @@ fun AppUpdateBottomSheet(
                         style = MaterialTheme.typography.bodySmall,
                         color = colors.textSecondary,
                     )
+                }
+            }
+
+            if (update.prerelease) {
+                OneUiGroupCard(containerColor = colors.warningContainer, contentPadding = PaddingValues(12.dp)) {
+                    Text("Предварительная версия может содержать ошибки. Выключение бета-канала не устанавливает старый APK.",
+                        style = MaterialTheme.typography.bodySmall, color = colors.textPrimary)
                 }
             }
 

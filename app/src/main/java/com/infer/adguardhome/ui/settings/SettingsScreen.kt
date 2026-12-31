@@ -17,6 +17,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Code
 import androidx.compose.material.icons.rounded.Dns
 import androidx.compose.material.icons.rounded.Fingerprint
+import androidx.compose.material.icons.rounded.Science
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Palette
@@ -217,6 +218,17 @@ fun SettingsScreen(
                     onCheckedChange = viewModel::setAutoCheckUpdates,
                 )
                 OneUiDivider(startIndent = 72.dp)
+                OneUiSwitchRow(
+                    title = "Бета-обновления",
+                    subtitle = if (appSettings.betaUpdates) "Стабильные и предварительные релизы. Выключение не откатывает версию."
+                        else "Только стабильные релизы GitHub",
+                    icon = Icons.Rounded.Science,
+                    iconTint = colors.purple,
+                    activeColor = colors.purple,
+                    checked = appSettings.betaUpdates,
+                    onCheckedChange = viewModel::setBetaUpdates,
+                )
+                OneUiDivider(startIndent = 72.dp)
                 OneUiListRow(
                     title = "Проверить обновления",
                     subtitle = updateState.statusText ?: "Текущая версия: v${BuildConfig.VERSION_NAME}",
@@ -233,7 +245,7 @@ fun SettingsScreen(
                         }
                     } else null,
                     onClick = {
-                        if (updateState.availableUpdate != null) {
+                        if (updateState.availableUpdate != null && (!updateState.availableUpdate!!.prerelease || appSettings.betaUpdates)) {
                             updateViewModel.openSheet()
                         } else {
                             updateViewModel.checkForUpdates(force = true, openSheetOnAvailable = true)

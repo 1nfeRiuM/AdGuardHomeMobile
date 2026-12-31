@@ -36,6 +36,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -44,6 +45,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -98,8 +100,20 @@ internal fun ClientEditorSheet(
         }
     }
 
+    // A drag/back gesture must not hide the sheet before the discard confirmation.
+    // Keep the draft and the sheet visible when the user chooses to continue editing.
+    val latestDirty by rememberUpdatedState(dirty)
+    val latestSaving by rememberUpdatedState(state.saving)
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true, confirmValueChange = { next ->
+        when {
+            next != SheetValue.Hidden -> true
+            latestSaving -> false
+            latestDirty -> { confirmDiscard = true; false }
+            else -> true
+        }
+    })
     ModalBottomSheet(onDismissRequest = requestDismiss,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        sheetState = sheetState,
         containerColor = colors.card, shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)) {
         Column(Modifier.fillMaxWidth().fillMaxHeight(0.94f).imePadding().padding(horizontal = 16.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp)) {

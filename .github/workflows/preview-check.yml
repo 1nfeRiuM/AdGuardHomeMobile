@@ -121,7 +121,7 @@ jobs:
       - name: Upload encrypted preview artifact
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: oneui-v1.0.12-encrypted-preview
+          name: oneui-v1.0.14-encrypted-preview
           path: ${{ runner.temp }}/oneui-preview.apk.cms
           retention-days: 1
           if-no-files-found: error
