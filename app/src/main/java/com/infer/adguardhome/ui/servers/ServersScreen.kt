@@ -1,5 +1,6 @@
 package com.infer.adguardhome.ui.servers
 
+import com.infer.adguardhome.ui.oneui.OneUiSheet
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -23,7 +24,6 @@ import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
@@ -151,11 +151,9 @@ fun ServersScreen(
 
     if (showEditor) {
         val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-        ModalBottomSheet(
+        OneUiSheet(
             onDismissRequest = { showEditor = false },
             sheetState = sheetState,
-            containerColor = colors.card,
-            shape = androidx.compose.foundation.shape.RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
         ) {
             Column(
                 modifier = Modifier

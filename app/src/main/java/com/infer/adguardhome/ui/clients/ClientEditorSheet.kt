@@ -1,5 +1,6 @@
 package com.infer.adguardhome.ui.clients
 
+import com.infer.adguardhome.ui.oneui.OneUiSheet
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
@@ -39,7 +40,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -201,10 +201,8 @@ internal fun ClientEditorSheet(
             }
         }
     } else {
-        ModalBottomSheet(onDismissRequest = requestDismiss,
-            sheetState = sheetState,
-            sheetMaxWidth = BottomSheetDefaults.SheetMaxWidth,
-            containerColor = colors.card, shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)) {
+        OneUiSheet(onDismissRequest = requestDismiss,
+            sheetState = sheetState,) {
             editorContent()
         }
     }

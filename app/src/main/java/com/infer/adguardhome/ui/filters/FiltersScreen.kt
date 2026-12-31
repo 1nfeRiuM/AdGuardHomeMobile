@@ -1,5 +1,6 @@
 package com.infer.adguardhome.ui.filters
 
+import com.infer.adguardhome.ui.oneui.OneUiSheet
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
@@ -46,7 +47,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
@@ -648,11 +648,9 @@ fun FiltersScreen(
 
     // ---- Curated Presets Sheet ----
     if (showPresetsSheet) {
-        ModalBottomSheet(
+        OneUiSheet(
             onDismissRequest = { showPresetsSheet = false },
             sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-            containerColor = colors.card,
-            shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
         ) {
             Column(
                 modifier = Modifier
@@ -732,11 +730,9 @@ fun FiltersScreen(
         var sat by remember(cur) { mutableStateOf(cur.sat != null) }
         var sun by remember(cur) { mutableStateOf(cur.sun != null) }
 
-        ModalBottomSheet(
+        OneUiSheet(
             onDismissRequest = { showScheduleSheet = false },
             sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-            containerColor = colors.card,
-            shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
         ) {
             Column(
                 modifier = Modifier
@@ -970,11 +966,9 @@ private fun AddUserRuleSheet(
     var selectedCategory by remember { mutableStateOf("") } // blank = auto
     var note by remember { mutableStateOf("") }
 
-    ModalBottomSheet(
+    OneUiSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = colors.card,
-        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
     ) {
         Column(
             modifier = Modifier

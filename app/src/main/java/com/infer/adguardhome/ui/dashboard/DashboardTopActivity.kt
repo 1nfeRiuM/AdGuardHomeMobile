@@ -1,5 +1,6 @@
 package com.infer.adguardhome.ui.dashboard
 
+import com.infer.adguardhome.ui.oneui.OneUiSheet
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
@@ -27,7 +28,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -162,9 +162,8 @@ internal fun DashboardTopActivity(
     }
 
     if (showAll) {
-        ModalBottomSheet(onDismissRequest = { showAll = false },
-            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-            containerColor = colors.card, shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)) {
+        OneUiSheet(onDismissRequest = { showAll = false },
+            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),) {
             Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp)) {
                 Text(category.sheetTitle, style = typography.headlineSmall, color = colors.textPrimary)
                 Text("Записей: ${rows.size}", style = typography.bodySmall, color = colors.textSecondary)

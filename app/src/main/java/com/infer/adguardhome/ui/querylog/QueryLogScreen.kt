@@ -1,5 +1,6 @@
 package com.infer.adguardhome.ui.querylog
 
+import com.infer.adguardhome.ui.oneui.OneUiSheet
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -36,7 +37,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
@@ -255,11 +255,9 @@ fun QueryLogScreen(
     selectedEntry?.let { entry ->
         val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
         val isBlocked = entry.reason.startsWith("Filtered")
-        ModalBottomSheet(
+        OneUiSheet(
             onDismissRequest = { selectedEntry = null },
             sheetState = sheetState,
-            containerColor = colors.card,
-            shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
         ) {
             Column(
                 modifier = Modifier

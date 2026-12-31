@@ -1,5 +1,7 @@
 package com.infer.adguardhome.ui.dashboard
 
+import androidx.compose.ui.res.painterResource
+import com.infer.adguardhome.R
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -144,7 +146,7 @@ fun DashboardScreen(
         },
         actions = {
             IconButton(onClick = onOpenQuickActions) {
-                Icon(Icons.Rounded.Search, contentDescription = "Быстрые действия", tint = colors.textPrimary)
+                Icon(painterResource(R.drawable.oui_des_ic_ab_search), contentDescription = "Быстрые действия", tint = colors.textPrimary)
             }
             IconButton(onClick = { viewModel.refresh(recheckVersion = true) }) {
                 Icon(Icons.Rounded.Refresh, contentDescription = "Обновить", tint = colors.textPrimary)
@@ -246,7 +248,7 @@ fun DashboardScreen(
 
                 val heroAccent by animateColorAsState(targetAccent, label = "protectionAccent")
                 val heroBg by animateColorAsState(targetBg, label = "protectionBackground")
-                OneUiGroupCard(contentPadding = PaddingValues(if (window.landscape) 14.dp else 20.dp)) {
+                OneUiGroupCard(containerColor = heroBg, contentPadding = PaddingValues(if (window.landscape) 14.dp else 20.dp)) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
@@ -254,8 +256,8 @@ fun DashboardScreen(
                         Box(
                             modifier = Modifier
                                 .size(52.dp)
-                                .clip(RoundedCornerShape(18.dp))
-                                .background(heroBg),
+                                .clip(CircleShape)
+                                .background(colors.card.copy(alpha = 0.82f)),
                             contentAlignment = Alignment.Center,
                         ) {
                             Icon(

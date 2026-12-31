@@ -1,0 +1,10 @@
+<resources>
+    <dimen name="oui_des_relative_link_view_margin_start_end">18.0dip</dimen>
+    <dimen name="oui_des_home_search_corner_radius">26dp</dimen>
+    <dimen name="oui_des_cardview_icon_size">38dp</dimen>
+    <dimen name="oui_des_cardview_icon_margin_end">16dp</dimen>
+    <dimen name="oui_des_floating_action_bar_elevation">3dp</dimen>
+    <dimen name="oui_des_pillar_tab_height">44dp</dimen>
+    <dimen name="oui_des_pillar_tab_layout_radius">26dp</dimen>
+    <dimen name="sesl_list_subheader_min_height">36dp</dimen>
+</resources>

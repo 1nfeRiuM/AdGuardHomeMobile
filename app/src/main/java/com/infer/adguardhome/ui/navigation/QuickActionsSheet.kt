@@ -1,5 +1,6 @@
 package com.infer.adguardhome.ui.navigation
 
+import com.infer.adguardhome.ui.oneui.OneUiSheet
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -22,7 +23,6 @@ import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
@@ -61,11 +61,9 @@ internal fun QuickActionsSheet(
     var query by rememberSaveable { mutableStateOf("") }
     val results = QuickDestination.entries.filter { it.matches(query) }
 
-    ModalBottomSheet(
+    OneUiSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = colors.card,
-        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
     ) {
         Column(
             modifier = Modifier.fillMaxWidth().imePadding().padding(horizontal = 20.dp),

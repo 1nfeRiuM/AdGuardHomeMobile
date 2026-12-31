@@ -1,5 +1,7 @@
 package com.infer.adguardhome.ui.oneui
 
+import top.yukonga.miuix.kmp.anim.folmeSpring
+import androidx.compose.ui.graphics.Color
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
@@ -38,7 +40,7 @@ internal fun OneUiSideNavRail(
     ) {
         Surface(
             modifier = Modifier.fillMaxHeight().fillMaxWidth(),
-            shape = RoundedCornerShape(24.dp),
+            shape = RoundedCornerShape(34.dp),
             color = colors.navBarBackground,
             border = BorderStroke(0.6.dp, colors.border),
         ) {
@@ -51,14 +53,15 @@ internal fun OneUiSideNavRail(
                     val selected = index == selectedIndex
                     val tint by animateColorAsState(if (selected) colors.accent else colors.textSecondary, label = "railTint")
                     val bg by animateColorAsState(
-                        if (selected) colors.accent.copy(alpha = 0.16f) else colors.navBarBackground,
+                        if (selected) colors.accent.copy(alpha = 0.16f) else Color.Transparent,
+                        animationSpec = folmeSpring(0.95f, 0.35f),
                         label = "railPill",
                     )
                     Surface(
                         color = bg,
-                        shape = RoundedCornerShape(19.dp),
+                        shape = RoundedCornerShape(26.dp),
                         modifier = Modifier.fillMaxWidth().defaultMinSize(minHeight = 48.dp)
-                            .clip(RoundedCornerShape(19.dp))
+                            .clip(RoundedCornerShape(26.dp))
                             .selectable(selected = selected, role = Role.Tab, onClick = { onSelectIndex(index) }),
                     ) {
                         Column(

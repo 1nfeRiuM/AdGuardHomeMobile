@@ -126,6 +126,9 @@ jobs:
             gh release view "$TAG" --json isPrerelease,isDraft,assets |
               jq -e '.isPrerelease and (.isDraft | not) and ([.assets[].name | select(endswith(".apk"))] | length == 0)'
             gh release upload "$TAG" "$apk"
+          elif [[ "$TAG" == v1.0.20 ]]; then
+            gh release create "$TAG" "$apk" --verify-tag --prerelease --latest=false \
+              --title "AdGuard Home One UI $TAG — Beta" --notes-file .github/releases/v1.0.20.md
           else
             gh release create "$TAG" "$apk" --verify-tag --generate-notes
           fi

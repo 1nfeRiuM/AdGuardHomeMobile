@@ -1,5 +1,7 @@
 package com.infer.adguardhome.ui.oneui
 
+import top.yukonga.miuix.kmp.anim.folmeSpring
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
@@ -55,7 +57,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
 /**
- * High-performance Samsung One UI 7/8 Reachability Scaffold:
+ * High-performance Samsung One UI 9 Reachability Scaffold:
  * - Scroll alpha transitions happen purely in graphicsLayer (draw phase) -> ZERO recompositions on scroll.
  * - Supports true LazyColumn virtualization via oneUiGroupedItems().
  */
@@ -86,23 +88,27 @@ fun OneUiCollapsingScaffold(
     val tabStateHolder = rememberSaveableStateHolder()
     val effectiveBottom = if (window.sideNavigation) minOf(bottomPadding, 16.dp) else bottomPadding
 
+    val collapseDistance = with(LocalDensity.current) { 96.dp.toPx() }
     fun collapseProgress(): Float = if (listState.firstVisibleItemIndex > 0) {
         1f
     } else {
-        (listState.firstVisibleItemScrollOffset / 240f).coerceIn(0f, 1f)
+        (listState.firstVisibleItemScrollOffset / collapseDistance).coerceIn(0f, 1f)
     }
 
     Box(
         modifier = modifier
             .fillMaxSize()
             .background(colors.background)
+            .background(Brush.verticalGradient(
+                0f to colors.accent.copy(alpha = if (colors.isDark) 0.11f else 0.075f),
+                0.38f to Color.Transparent,
+            ))
     ) {
         Column(modifier = Modifier.fillMaxSize()) {
             // Sticky compact top bar (alpha evaluated in draw phase only)
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(colors.background)
                     .windowInsetsPadding(WindowInsets.statusBars)
                     .height(if (inlineSubtitle) { if (window.compactHeight) 54.dp else 62.dp } else if (compact) 48.dp else 54.dp)
                     .padding(horizontal = 8.dp),
@@ -167,10 +173,7 @@ fun OneUiCollapsingScaffold(
             fun RenderList(targetListState: LazyListState, listContent: LazyListScope.() -> Unit) {
                 LazyColumn(
                     state = targetListState,
-                    modifier = Modifier.fillMaxSize().clipToBounds().then(
-                        if (window.sideNavigation) Modifier.windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Bottom))
-                        else Modifier
-                    ),
+                    modifier = Modifier.fillMaxSize().clipToBounds().windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Bottom)),
                     contentPadding = PaddingValues(
                         start = if (compact) 12.dp else 16.dp,
                         end = if (compact) 12.dp else 16.dp,
@@ -199,10 +202,12 @@ fun OneUiCollapsingScaffold(
                         } else Column(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(top = 20.dp, bottom = 18.dp)
+                                .padding(top = 28.dp, bottom = 26.dp)
                                 .graphicsLayer {
                                     val prog = if (targetListState.firstVisibleItemIndex > 0) 1f
-                                    else (targetListState.firstVisibleItemScrollOffset / 240f).coerceIn(0f, 1f)
+                                    else (targetListState.firstVisibleItemScrollOffset / collapseDistance).coerceIn(0f, 1f)
+                                    scaleX = 1f - 0.12f * prog
+                                    scaleY = scaleX
                                     alpha = (1f - prog * 1.35f).coerceIn(0f, 1f)
                                 },
                             horizontalAlignment = Alignment.CenterHorizontally,
@@ -244,9 +249,9 @@ fun OneUiCollapsingScaffold(
                         transitionSpec = {
                             val dir = if (targetState >= initialState) 1 else -1
                             if (window.landscape) fadeIn(tween(110)) togetherWith fadeOut(tween(80))
-                            else (slideInHorizontally(tween(240, easing = FastOutSlowInEasing)) { (it * 0.22f * dir).toInt() } +
+                            else (slideInHorizontally(folmeSpring(1f, 0.32f)) { (it * 0.22f * dir).toInt() } +
                                 fadeIn(tween(200))) togetherWith
-                                (slideOutHorizontally(tween(200, easing = FastOutSlowInEasing)) { (-it * 0.16f * dir).toInt() } +
+                                (slideOutHorizontally(folmeSpring(1f, 0.32f)) { (-it * 0.16f * dir).toInt() } +
                                     fadeOut(tween(150)))
                         },
                         label = "oneUiScaffoldTabTransition",

@@ -1,9 +1,16 @@
 package com.infer.adguardhome.ui.oneui
 
+import top.yukonga.miuix.kmp.anim.folmeSpring
+import androidx.compose.ui.res.dimensionResource
+import com.infer.adguardhome.R
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.Role
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -59,7 +66,7 @@ data class OneUiNavItem(
 )
 
 /**
- * One UI 7/8 fluid floating pill navigation bar synchronized 1:1 with HorizontalPager:
+ * One UI 9 fluid floating pill navigation bar synchronized 1:1 with HorizontalPager:
  * - Swiping the screen smoothly drives the dock capsule via `pageProgress()`.
  * - Tapping a tab animates the pager and glides the capsule in lockstep with zero jump.
  * - Dragging across the dock scrubs the pager 1:1 with haptics and settles seamlessly on release.
@@ -73,6 +80,7 @@ fun OneUiFloatingNavBar(
     onScrubProgress: (Float) -> Unit = {},
     onScrubEnd: (Int) -> Unit = onSelectIndex,
     modifier: Modifier = Modifier,
+    backdrop: DockBackdrop? = null,
 ) {
     if (items.isEmpty()) return
 
@@ -90,7 +98,11 @@ fun OneUiFloatingNavBar(
     var hoveredIndex by remember { mutableIntStateOf(selectedIndex) }
 
     val pillColor by animateColorAsState(
-        targetValue = if (isDragging) colors.accent.copy(alpha = 0.24f) else colors.accent.copy(alpha = 0.16f),
+        targetValue = when {
+            colors.isDark -> Color.White.copy(alpha = if (isDragging) 0.26f else 0.12f)
+            else -> Color.Black.copy(alpha = if (isDragging) 0.16f else 0.06f)
+        },
+        animationSpec = folmeSpring(1f, 0.3f),
         label = "dockPillColor",
     )
     val dragSlopDpPx = with(density) { 5.dp.toPx() }
@@ -105,12 +117,14 @@ fun OneUiFloatingNavBar(
     ) {
         Surface(
             modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(30.dp),
-            color = colors.navBarBackground.copy(alpha = 1f),
+            shape = RoundedCornerShape(36.dp),
+            color = if (backdrop == null) colors.navBarBackground.copy(alpha = 0.97f) else Color.Transparent,
             tonalElevation = 0.dp,
-            shadowElevation = if (colors.isDark) 14.dp else 8.dp,
+            shadowElevation = dimensionResource(R.dimen.oui_des_floating_action_bar_elevation),
             border = BorderStroke(0.6.dp, colors.border.copy(alpha = 0.85f)),
         ) {
+            Box {
+            backdrop?.Glass(Modifier.matchParentSize(), colors.navBarBackground)
             BoxWithConstraints(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -248,11 +262,8 @@ fun OneUiFloatingNavBar(
                             label = "navTint_$idx",
                         )
                         val iconScale by animateFloatAsState(
-                            targetValue = if (selected && isDragging) 1.08f else 1f,
-                            animationSpec = spring(
-                                dampingRatio = Spring.DampingRatioNoBouncy,
-                                stiffness = Spring.StiffnessMedium,
-                            ),
+                            targetValue = if (selected) (if (isDragging) 1.14f else 1.06f) else 0.96f,
+                            animationSpec = folmeSpring(1f, 0.3f),
                             label = "navIconScale_$idx",
                         )
 
@@ -260,13 +271,18 @@ fun OneUiFloatingNavBar(
                             modifier = Modifier
                                 .weight(1f)
                                 .fillMaxHeight()
-                                .padding(vertical = 4.dp, horizontal = 2.dp),
+                                .semantics(mergeDescendants = true) {
+                                    role = Role.Tab
+                                    this.selected = selected
+                                    onClick { latestOnSelect(idx); true }
+                                }
+                                .padding(vertical = 4.dp, horizontal = 1.dp),
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.Center,
                         ) {
                             Icon(
                                 imageVector = if (selected) item.selectedIcon else item.icon,
-                                contentDescription = item.label,
+                                contentDescription = null,
                                 tint = tint,
                                 modifier = Modifier
                                     .size(22.dp)
@@ -287,6 +303,7 @@ fun OneUiFloatingNavBar(
                         }
                     }
                 }
+            }
             }
         }
     }

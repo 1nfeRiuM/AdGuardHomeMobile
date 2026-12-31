@@ -1,11 +1,18 @@
 package com.infer.adguardhome.ui.oneui
 
+import top.yukonga.miuix.kmp.anim.folmeSpring
+import com.infer.adguardhome.R
+import androidx.compose.ui.res.dimensionResource
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.viewinterop.AndroidView
+import dev.oneuiproject.oneui.widget.Separator
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.semantics.heading
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.rememberCoroutineScope
 import kotlinx.coroutines.launch
@@ -117,14 +124,25 @@ fun OneUiSectionHeader(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .padding(start = 14.dp, end = 8.dp, top = 8.dp, bottom = 2.dp),
+            .padding(start = dimensionResource(R.dimen.oui_des_relative_link_view_margin_start_end), end = 8.dp, top = 4.dp, bottom = 2.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(
-            text = title,
-            style = MaterialTheme.typography.titleSmall,
-            color = colors.textSecondary,
-            modifier = Modifier.weight(1f),
+        AndroidView(
+            factory = { context ->
+                Separator(context).apply {
+                    background = null
+                    setPadding(0, 0, 0, 0)
+                    isAllCaps = false
+                    textSize = 15f
+                    typeface = android.graphics.Typeface.create("sans-serif-medium", 0)
+                    gravity = android.view.Gravity.CENTER_VERTICAL
+                }
+            },
+            modifier = Modifier.weight(1f).heightIn(min = 36.dp).semantics { heading() },
+            update = {
+                if (it.text != title) it.text = title
+                it.setTextColor(colors.textSecondary.toArgb())
+            },
         )
         if (actionLabel != null && onActionClick != null) {
             TextButton(
@@ -155,7 +173,7 @@ fun OneUiGroupCard(
             .padding(bottom = 12.dp),
         shape = OneUiCardShape,
         color = containerColor,
-        border = BorderStroke(0.5.dp, colors.border.copy(alpha = if (colors.isDark) 0.5f else 0.7f)),
+        shadowElevation = if (colors.isDark) 0.dp else 1.dp,
     ) {
         Column(
             modifier = Modifier
@@ -236,7 +254,7 @@ fun OneUiListRow(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .defaultMinSize(minHeight = 60.dp)
+            .defaultMinSize(minHeight = 64.dp)
             .then(
                 if (onClick != null && enabled) Modifier.clickable(onClick = onClick) else Modifier
             )
@@ -246,8 +264,8 @@ fun OneUiListRow(
         if (icon != null) {
             Box(
                 modifier = Modifier
-                    .size(38.dp)
-                    .clip(RoundedCornerShape(13.dp))
+                    .size(dimensionResource(R.dimen.oui_des_cardview_icon_size))
+                    .clip(CircleShape)
                     .background(iconContainerColor),
                 contentAlignment = Alignment.Center,
             ) {
@@ -258,7 +276,7 @@ fun OneUiListRow(
                     modifier = Modifier.size(20.dp),
                 )
             }
-            Spacer(Modifier.width(14.dp))
+            Spacer(Modifier.width(dimensionResource(R.dimen.oui_des_cardview_icon_margin_end)))
         }
 
         Column(modifier = Modifier.weight(1f)) {
@@ -316,10 +334,7 @@ fun OneUiSwitch(
     )
     val thumbOffset by animateDpAsState(
         targetValue = if (checked) 20.dp else 0.dp,
-        animationSpec = spring(
-            dampingRatio = Spring.DampingRatioNoBouncy,
-            stiffness = Spring.StiffnessMedium,
-        ),
+        animationSpec = folmeSpring(0.95f, 0.35f),
         label = "oneUiSwitchThumb",
     )
 
@@ -415,16 +430,13 @@ fun OneUiSegmentedControl(
         } else {
             pillAnim.animateTo(
                 targetValue = targetIndex.toFloat(),
-                animationSpec = spring(
-                    dampingRatio = Spring.DampingRatioNoBouncy,
-                    stiffness = Spring.StiffnessMedium,
-                ),
+                animationSpec = folmeSpring(0.95f, 0.35f),
             )
         }
     }
 
-    val trackColor = if (colors.isDark) Color(0xFF141418) else colors.cardElevated
-    val pillColor = if (colors.isDark) Color(0xFF2C2C34) else colors.card
+    val trackColor = colors.inputBackground
+    val pillColor = colors.accent
     val trackBorderColor = colors.border.copy(alpha = if (colors.isDark) 0.9f else 0.6f)
     val hSlopDpPx = with(density) { 5.dp.toPx() }
     val tapSlopMinPx = with(density) { 10.dp.toPx() }
@@ -432,8 +444,8 @@ fun OneUiSegmentedControl(
     BoxWithConstraints(
         modifier = modifier
             .fillMaxWidth()
-            .height(44.dp)
-            .clip(RoundedCornerShape(22.dp))
+            .height(dimensionResource(R.dimen.oui_des_pillar_tab_height))
+            .clip(RoundedCornerShape(dimensionResource(R.dimen.oui_des_pillar_tab_layout_radius)))
             .background(trackColor)
             .border(0.6.dp, trackBorderColor, RoundedCornerShape(22.dp))
             .padding(4.dp)
@@ -571,7 +583,7 @@ fun OneUiSegmentedControl(
             options.forEachIndexed { index, label ->
                 val selected = index == activeIndex
                 val textColor by animateColorAsState(
-                    targetValue = if (selected) colors.textPrimary else colors.textSecondary,
+                    targetValue = if (selected) colors.onAccent else colors.textSecondary,
                     label = "segText_$index",
                 )
                 Box(
@@ -614,14 +626,14 @@ fun OneUiSearchBar(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .height(48.dp)
-            .clip(OneUiPillShape)
+            .height(50.dp)
+            .clip(RoundedCornerShape(dimensionResource(R.dimen.oui_des_home_search_corner_radius)))
             .background(colors.inputBackground)
             .padding(horizontal = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(
-            imageVector = Icons.Rounded.Search,
+            painter = painterResource(R.drawable.oui_des_ic_ab_search),
             contentDescription = null,
             tint = colors.textSecondary,
             modifier = Modifier.size(20.dp),
@@ -673,6 +685,7 @@ fun OneUiFilterChip(
     horizontalPadding: Dp = 14.dp,
 ) {
     val colors = OneUiTheme.colors
+    val chipScale by animateFloatAsState(if (selected) 1f else 0.96f, folmeSpring(0.8f, 0.28f), label = "chipScale")
     val bg by animateColorAsState(
         targetValue = if (selected) selectedColor else colors.cardElevated,
         label = "chipBg",
@@ -685,6 +698,7 @@ fun OneUiFilterChip(
     )
     Box(
         modifier = modifier
+            .graphicsLayer { scaleX = chipScale; scaleY = chipScale }
             .clip(OneUiPillShape)
             .background(bg)
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
@@ -751,7 +765,7 @@ fun OneUiPrimaryButton(
         shape = OneUiPillShape,
         colors = ButtonDefaults.buttonColors(
             containerColor = containerColor,
-            contentColor = Color.White,
+            contentColor = if (containerColor.luminance() > 0.179f) Color.Black else Color.White,
         ),
         modifier = modifier.height(50.dp),
     ) {
@@ -759,7 +773,7 @@ fun OneUiPrimaryButton(
             CircularProgressIndicator(
                 modifier = Modifier.size(20.dp),
                 strokeWidth = 2.dp,
-                color = Color.White,
+                color = androidx.compose.material3.LocalContentColor.current,
             )
         } else {
             Text(
@@ -812,6 +826,8 @@ fun OneUiTextField(
     supportingText: String? = null,
 ) {
     val colors = OneUiTheme.colors
+    var focused by remember { mutableStateOf(false) }
+    val outline by animateColorAsState(if (focused) colors.accent else colors.border, label = "inputOutline")
     var passwordVisible by remember { mutableStateOf(false) }
 
     Column(modifier = modifier.fillMaxWidth()) {
@@ -826,7 +842,7 @@ fun OneUiTextField(
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(18.dp))
                 .background(colors.inputBackground)
-                .border(0.7.dp, colors.border, RoundedCornerShape(18.dp))
+                .border(if (focused) 1.5.dp else 0.7.dp, outline, RoundedCornerShape(18.dp))
                 .padding(horizontal = 16.dp, vertical = 14.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -852,7 +868,7 @@ fun OneUiTextField(
                     },
                     textStyle = MaterialTheme.typography.bodyMedium.copy(color = colors.textPrimary),
                     cursorBrush = SolidColor(colors.accent),
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.onFocusChanged { focused = it.isFocused }.fillMaxWidth(),
                 )
             }
             if (isPassword) {
@@ -910,10 +926,10 @@ fun OneUiBottomDialog(
             contentAlignment = if (compact) Alignment.Center else Alignment.BottomCenter,
         ) {
             Surface(
-                modifier = Modifier.widthIn(max = if (compact) 560.dp else maxWidth).fillMaxWidth()
+                modifier = Modifier.panelEntrance().widthIn(max = if (compact) 560.dp else maxWidth).fillMaxWidth()
                     .heightIn(max = maxHeight),
-                shape = RoundedCornerShape(28.dp),
-                color = colors.card,
+                shape = RoundedCornerShape(32.dp),
+                color = colors.card.copy(alpha = 0.97f),
                 border = BorderStroke(0.5.dp, colors.border),
             ) {
                 Column(

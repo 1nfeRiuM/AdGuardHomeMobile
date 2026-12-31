@@ -1,12 +1,15 @@
 package com.infer.adguardhome.ui.navigation
 
+import top.yukonga.miuix.kmp.anim.folmeSpring
+import com.infer.adguardhome.ui.oneui.DockBackdrop
+import androidx.compose.ui.graphics.rememberGraphicsLayer
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContentTransitionScope
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -93,28 +96,13 @@ private val TopLevelNavItems = listOf(
     OneUiNavItem("settings", "Настройки", Icons.Outlined.Settings, Icons.Rounded.Settings),
 )
 
-private fun AnimatedContentTransitionScope<NavBackStackEntry>.oneUiPushEnter(): EnterTransition =
-    slideInHorizontally(tween(300, easing = FastOutSlowInEasing)) { it } +
-        fadeIn(tween(180, easing = FastOutSlowInEasing))
-
-private fun AnimatedContentTransitionScope<NavBackStackEntry>.oneUiPushExit(): ExitTransition =
-    slideOutHorizontally(tween(300, easing = FastOutSlowInEasing)) { (-it * 0.24f).toInt() } +
-        scaleOut(tween(300, easing = FastOutSlowInEasing), targetScale = 0.96f) +
-        fadeOut(tween(240))
-
-private fun AnimatedContentTransitionScope<NavBackStackEntry>.oneUiPopEnter(): EnterTransition =
-    slideInHorizontally(tween(280, easing = FastOutSlowInEasing)) { (-it * 0.24f).toInt() } +
-        scaleIn(tween(280, easing = FastOutSlowInEasing), initialScale = 0.96f) +
-        fadeIn(tween(200))
-
-private fun AnimatedContentTransitionScope<NavBackStackEntry>.oneUiPopExit(): ExitTransition =
-    slideOutHorizontally(tween(280, easing = FastOutSlowInEasing)) { it } +
-        scaleOut(tween(280, easing = FastOutSlowInEasing), targetScale = 0.94f) +
-        fadeOut(tween(220))
+// MiuixDefault: full-width foreground slide over a quarter-width parallax.
+private fun <T> pageMotion() = folmeSpring<T>(1f, 0.35f)
 
 @Composable
 fun AdGuardAppNavHost() {
     val navController = rememberNavController()
+    val direction = if (LocalLayoutDirection.current == LayoutDirection.Rtl) -1 else 1
     val colors = OneUiTheme.colors
 
     // Keep the navigation tree in the same composition when the window rotates.
@@ -124,10 +112,10 @@ fun AdGuardAppNavHost() {
         NavHost(
             navController = navController,
             startDestination = Routes.MAIN,
-            enterTransition = { if (window.landscape) fadeIn(tween(110)) else oneUiPushEnter() },
-            exitTransition = { if (window.landscape) ExitTransition.None else oneUiPushExit() },
-            popEnterTransition = { if (window.landscape) fadeIn(tween(110)) else oneUiPopEnter() },
-            popExitTransition = { if (window.landscape) ExitTransition.None else oneUiPopExit() },
+            enterTransition = { if (window.landscape) fadeIn(tween(110)) else slideInHorizontally(pageMotion()) { it * direction } },
+            exitTransition = { if (window.landscape) ExitTransition.None else slideOutHorizontally(pageMotion()) { -it * direction / 4 } + fadeOut(pageMotion(), targetAlpha = 0.9f) },
+            popEnterTransition = { if (window.landscape) fadeIn(tween(110)) else slideInHorizontally(pageMotion()) { -it * direction / 4 } + fadeIn(pageMotion(), initialAlpha = 0.9f) },
+            popExitTransition = { if (window.landscape) ExitTransition.None else slideOutHorizontally(pageMotion()) { it * direction } },
             modifier = Modifier
                 .fillMaxSize()
                 .background(colors.background)
@@ -203,10 +191,7 @@ private fun MainTabsShell(
             }
             pagerState.animateScrollToPage(
                 page = target,
-                animationSpec = spring(
-                    stiffness = Spring.StiffnessMediumLow,
-                    dampingRatio = Spring.DampingRatioNoBouncy,
-                ),
+                animationSpec = folmeSpring(0.95f, 0.35f),
             )
         }
     }
@@ -230,12 +215,16 @@ private fun MainTabsShell(
         }
         // The pager remains the same child in both orientations; only the dock changes.
         Box(modifier = Modifier.weight(1f).fillMaxSize()) {
+            val backdrop = if (!sideNav && DockBackdrop.supported) {
+                val layer = rememberGraphicsLayer()
+                remember(layer) { DockBackdrop(layer) }
+            } else null
             HorizontalPager(
                 state = pagerState,
                 beyondViewportPageCount = 4, // Preserve each tab's scroll and draft state.
                 userScrollEnabled = window.allowPageSwipes, // Horizontal controls must never move the landscape screen.
                 key = { TopLevelNavItems[it].route },
-                modifier = Modifier.fillMaxSize(),
+                modifier = backdrop?.capture(Modifier.fillMaxSize()) ?: Modifier.fillMaxSize(),
             ) { page ->
                 when (page) {
                     0 -> DashboardScreen(
@@ -284,6 +273,7 @@ private fun MainTabsShell(
             }
 
             if (!sideNav) OneUiFloatingNavBar(
+                backdrop = backdrop,
                 items = TopLevelNavItems,
                 selectedIndex = pagerState.currentPage,
                 pageProgress = { pagerState.currentPage + pagerState.currentPageOffsetFraction },

@@ -1,7 +1,7 @@
 package com.infer.adguardhome.ui.oneui
 
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
+import top.yukonga.miuix.kmp.anim.folmeSpring
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -232,7 +232,7 @@ fun OneUiDonutRatio(
     val colors = OneUiTheme.colors
     val animatedRatio by animateFloatAsState(
         targetValue = ratio.coerceIn(0f, 1f),
-        animationSpec = tween(durationMillis = 650),
+        animationSpec = folmeSpring(1f, 0.48f),
         label = "donutRatio",
     )
     Box(
