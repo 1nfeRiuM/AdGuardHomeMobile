@@ -56,6 +56,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.infer.adguardhome.data.api.ClientDto
+import com.infer.adguardhome.data.api.ClientSniProxyRequestDto
 import com.infer.adguardhome.ui.oneui.*
 import java.time.OffsetDateTime
 
@@ -70,6 +71,7 @@ fun ClientsScreen(viewModel: ClientsViewModel = hiltViewModel()) {
     var sort by rememberSaveable { mutableStateOf(ClientSort.NAME.name) }
     var sortExpanded by remember { mutableStateOf(false) }
     var editing by remember(state.generation) { mutableStateOf<EditRequest?>(null) }
+    var proxyEditor by remember(state.generation) { mutableStateOf<Pair<ClientDto, Boolean>?>(null) }
     var clientToDelete by remember(state.generation) { mutableStateOf<ClientDto?>(null) }
     val scopeValue = ClientListScope.valueOf(scope)
     val sortValue = ClientSort.valueOf(sort)
@@ -143,7 +145,14 @@ fun ClientsScreen(viewModel: ClientsViewModel = hiltViewModel()) {
                 item(key = "persistent_header") { OneUiSectionHeader("Постоянные (${persistent.size})", actionLabel = if (canEdit) "Добавить" else null,
                     onActionClick = if (canEdit) ({ editing = EditRequest(ClientDto(), null) }) else null) }
                 oneUiGroupedItems(items = persistent, key = { _, c -> "p_${c.name}" }, contentType = "persistent_client", dividerStartIndent = 64.dp) { _, client ->
-                    PersistentClientRow(client, now, state.dotServer, state.supportsPolicy || client.policy != null, canEdit,
+                    PersistentClientRow(client, now, state.dotServer, state.supportsPolicy || client.policy != null, state.supportsSniProxy, canEdit,
+                        onToggleProxy = {
+                            val config = client.policy?.sniProxy
+                            if (config?.enabled == true) viewModel.setSniProxy(ClientSniProxyRequestDto(client.name, false))
+                            else if (config == null || (config.ipv4.isBlank() && config.ipv6.isBlank())) proxyEditor = client to true
+                            else viewModel.setSniProxy(ClientSniProxyRequestDto(client.name, true))
+                        },
+                        onConfigureProxy = { proxyEditor = client to (client.policy?.sniProxy?.enabled == true) },
                         onEdit = { section -> editing = EditRequest(client, client.name, section) }, onDelete = { clientToDelete = client })
                 }
             }
@@ -164,6 +173,10 @@ fun ClientsScreen(viewModel: ClientsViewModel = hiltViewModel()) {
             onDismiss = { if (!state.saving) { viewModel.clearSaveError(); editing = null } },
             onSave = { updated -> viewModel.saveClient(request.originalName, updated) { editing = null } })
     }
+    proxyEditor?.let { (client, enable) ->
+        ClientSniProxyDialog(client, enable, canEdit, onDismiss = { proxyEditor = null },
+            onSave = { request -> viewModel.setSniProxy(request); proxyEditor = null })
+    }
     clientToDelete?.let { client ->
         OneUiBottomDialog(onDismiss = { clientToDelete = null }, title = "Удалить клиента?", subtitle = "Индивидуальные настройки для «${client.name}» будут удалены.",
             confirmText = "Удалить", isDestructive = true, confirmEnabled = canEdit,
@@ -174,7 +187,8 @@ fun ClientsScreen(viewModel: ClientsViewModel = hiltViewModel()) {
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun PersistentClientRow(
-    client: ClientDto, now: OffsetDateTime, dotServer: String, supportsPolicy: Boolean, canEdit: Boolean,
+    client: ClientDto, now: OffsetDateTime, dotServer: String, supportsPolicy: Boolean, supportsSniProxy: Boolean, canEdit: Boolean,
+    onToggleProxy: () -> Unit, onConfigureProxy: () -> Unit,
     onEdit: (ClientEditorSection) -> Unit, onDelete: () -> Unit,
 ) {
     val colors = OneUiTheme.colors
@@ -194,6 +208,8 @@ private fun PersistentClientRow(
         ClientPolicyState.CONFIGURED -> colors.adGuardGreen
         ClientPolicyState.NONE -> colors.textSecondary
     }
+    val proxyAvailable = supportsSniProxy && client.ids.any(clientLabel::matches)
+    val proxyEnabled = client.policy?.sniProxy?.enabled == true
     val hosts = dotHosts(client.ids, dotServer)
     val idsLabel = client.ids.firstOrNull().orEmpty() + if (client.ids.size > 1) "  +${client.ids.size - 1}" else ""
     val iconColor = if (status == ClientPolicyState.DISABLED || status == ClientPolicyState.EXPIRED) statusColor
@@ -215,6 +231,10 @@ private fun PersistentClientRow(
                     if (p.daily > 0 && client.usage != null) ClientBadge("${formatCompactCount(client.usage.today)}/${formatCompactCount(p.daily)} · сутки", statusColor)
                 }
             }
+            if (proxyAvailable) {
+                OneUiFilterChip(if (proxyEnabled) "SNI-прокси: вкл." else "SNI-прокси: выкл.", proxyEnabled,
+                    onToggleProxy, enabled = canEdit, horizontalPadding = 12.dp)
+            }
         }
         Box {
             IconButton(onClick = { expanded = true }) { Icon(Icons.Rounded.MoreVert, "Действия: ${client.name}", tint = colors.textSecondary) }
@@ -223,6 +243,8 @@ private fun PersistentClientRow(
                     onClick = { expanded = false; onEdit(ClientEditorSection.GENERAL) })
                 if (supportsPolicy) DropdownMenuItem(text = { Text("Лимиты и квоты") }, leadingIcon = { Icon(Icons.Rounded.Speed, null) }, enabled = canEdit,
                     onClick = { expanded = false; onEdit(ClientEditorSection.POLICY) })
+                if (proxyAvailable) DropdownMenuItem(text = { Text("Адрес SNI-прокси") }, leadingIcon = { Icon(Icons.Rounded.Router, null) }, enabled = canEdit,
+                    onClick = { expanded = false; onConfigureProxy() })
                 if (client.ids.isNotEmpty()) DropdownMenuItem(text = { Text("Копировать идентификаторы") }, leadingIcon = { Icon(Icons.Rounded.ContentCopy, null) },
                     onClick = { expanded = false; clipboard.setText(AnnotatedString(client.ids.joinToString("\n"))) })
                 if (hosts.isNotEmpty()) DropdownMenuItem(text = { Text(if (hosts.size == 1) "Копировать DoT" else "Копировать DoT-адреса") },

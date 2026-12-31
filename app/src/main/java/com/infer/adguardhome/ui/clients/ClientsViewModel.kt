@@ -19,6 +19,7 @@ import javax.inject.Inject
 
 data class ClientsUiState(
     val supportsPolicy: Boolean = false,
+    val supportsSniProxy: Boolean = false,
     val dotServer: String = "",
     val saving: Boolean = false,
     val saveError: String? = null,
@@ -72,6 +73,7 @@ class ClientsViewModel @Inject constructor(
                     val c = res.getOrNull()
                     state.copy(
                         supportsPolicy = supported,
+                        supportsSniProxy = c?.sniProxySupported ?: state.supportsSniProxy,
                         dotServer = dot.trimEnd('.'),
                         persistentClients = c?.clients ?: state.persistentClients,
                         autoClients = c?.autoClients ?: state.autoClients,
@@ -107,6 +109,22 @@ class ClientsViewModel @Inject constructor(
                 onSaved()
                 refresh()
             }
+        }
+    }
+
+    fun setSniProxy(request: ClientSniProxyRequestDto) {
+        val current = _uiState.value
+        val generation = current.generation
+        if (!current.supportsSniProxy || current.saving || current.isLoading || current.isRefreshing || current.error != null) return
+        _uiState.update { it.copy(saving = true, saveError = null) }
+        viewModelScope.launch {
+            if (generation != _uiState.value.generation) return@launch
+            val result = repository.setClientSniProxy(request)
+            if (generation != _uiState.value.generation) return@launch
+            _uiState.update { it.copy(saving = false, message = if (result.isSuccess)
+                if (request.enabled) "SNI-прокси включён: ${request.name}" else "Обычные DNS-правила восстановлены: ${request.name}"
+                else "Не удалось изменить SNI-прокси. Проверьте адрес и сервер.") }
+            refresh()
         }
     }
 

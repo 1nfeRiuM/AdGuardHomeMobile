@@ -290,6 +290,7 @@ data class RewriteUpdateRequestDto(
 
 @Serializable
 data class ClientsResponseDto(
+    @SerialName("sni_proxy_supported") val sniProxySupported: Boolean = false,
     @SerialName("clients") val clients: List<ClientDto> = emptyList(),
     @SerialName("auto_clients") val autoClients: List<AutoClientDto> = emptyList(),
     @SerialName("supported_tags") val supportedTags: List<String> = emptyList(),

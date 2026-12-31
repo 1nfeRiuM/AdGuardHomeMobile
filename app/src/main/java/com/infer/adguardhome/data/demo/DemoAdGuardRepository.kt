@@ -589,7 +589,7 @@ class DemoAdGuardRepository @Inject constructor() : AdGuardRepository {
     }
 
     override suspend fun getClients() = Result.success(
-        ClientsResponseDto(clients = clients.toList(), autoClients = autoClients, supportedTags = supportedTags)
+        ClientsResponseDto(clients = clients.toList(), autoClients = autoClients, supportedTags = supportedTags, sniProxySupported = true)
     )
 
     override suspend fun addClient(client: ClientDto): Result<Unit> {
@@ -599,8 +599,22 @@ class DemoAdGuardRepository @Inject constructor() : AdGuardRepository {
 
     override suspend fun updateClient(originalName: String, client: ClientDto): Result<Unit> {
         val idx = clients.indexOfFirst { it.name == originalName }
-        if (idx >= 0) clients[idx] = client else clients.add(client)
+        if (idx >= 0) {
+            val previous = clients[idx].policy
+            clients[idx] = client.copy(policy = client.policy?.copy(sniProxy = previous?.sniProxy) ?: previous)
+        } else clients.add(client)
         return Result.success(Unit)
+    }
+
+    override suspend fun setClientSniProxy(request: ClientSniProxyRequestDto): Result<Unit> = runCatching {
+        val idx = clients.indexOfFirst { it.name == request.name }
+        require(idx >= 0)
+        val client = clients[idx]
+        val policy = client.policy ?: DnsPolicy()
+        val old = policy.sniProxy ?: ClientSniProxyDto()
+        val config = old.copy(enabled = request.enabled, ipv4 = request.ipv4 ?: old.ipv4, ipv6 = request.ipv6 ?: old.ipv6)
+        require(!config.enabled || config.ipv4.isNotBlank() || config.ipv6.isNotBlank())
+        clients[idx] = client.copy(policy = policy.copy(sniProxy = config))
     }
 
     override suspend fun deleteClient(name: String): Result<Unit> {

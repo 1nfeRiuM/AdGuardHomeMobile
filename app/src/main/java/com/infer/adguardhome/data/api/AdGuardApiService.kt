@@ -158,6 +158,9 @@ interface AdGuardApiService {
     @POST("control/clients/update")
     suspend fun updateClient(@Body body: ClientUpdateRequestDto): Response<ResponseBody>
 
+    @POST("control/clients/sni_proxy")
+    suspend fun setClientSniProxy(@Body body: ClientSniProxyRequestDto): Response<ResponseBody>
+
     @POST("control/clients/delete")
     suspend fun deleteClient(@Body body: ClientDeleteRequestDto): Response<ResponseBody>
 

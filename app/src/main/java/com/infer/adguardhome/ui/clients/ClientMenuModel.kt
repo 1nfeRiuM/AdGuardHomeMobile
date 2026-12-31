@@ -22,7 +22,7 @@ internal fun ClientDto.policyState(now: OffsetDateTime): ClientPolicyState {
     if (usage?.let { (p.daily > 0 && it.today >= p.daily) || (p.monthly > 0 && it.month >= p.monthly) } == true) {
         return ClientPolicyState.QUOTA_REACHED
     }
-    return if (p == DnsPolicy()) ClientPolicyState.NONE else ClientPolicyState.CONFIGURED
+    return if (p.copy(sniProxy = null) == DnsPolicy()) ClientPolicyState.NONE else ClientPolicyState.CONFIGURED
 }
 
 private fun queryMatches(query: String, fields: List<String>): Boolean = query.trim().split(Regex("\\s+")).filter(String::isNotBlank)
@@ -82,7 +82,7 @@ internal data class ClientEditDraft(
         // If not edited, keep the exact policy supplied by the server even if a future
         // server supports a format this client doesn't yet know how to parse.
         if (!supported || form == PolicyForm(initial.policy ?: DnsPolicy())) initial.policy
-        else form.parse().takeIf { initial.policy != null || it != DnsPolicy() }
+        else form.parse().copy(sniProxy = initial.policy?.sniProxy).takeIf { initial.policy != null || it != DnsPolicy() }
     }
 
     fun toClient(initial: ClientDto, supported: Boolean, parsedPolicy: DnsPolicy?): ClientDto {

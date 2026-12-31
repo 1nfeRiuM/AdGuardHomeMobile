@@ -80,6 +80,7 @@ interface AdGuardRepository {
     suspend fun getClients(): Result<ClientsResponseDto>
     suspend fun addClient(client: ClientDto): Result<Unit>
     suspend fun updateClient(originalName: String, client: ClientDto): Result<Unit>
+    suspend fun setClientSniProxy(request: ClientSniProxyRequestDto): Result<Unit>
     suspend fun deleteClient(name: String): Result<Unit>
 
     // DNS & Access
@@ -343,6 +344,10 @@ class LiveAdGuardRepository(
         api.updateClient(ClientUpdateRequestDto(originalName, client.copy(usage = null))).ensureSuccess()
     }
 
+    override suspend fun setClientSniProxy(request: ClientSniProxyRequestDto): Result<Unit> = runCatching {
+        api.setClientSniProxy(request).ensureSuccess()
+    }
+
     override suspend fun deleteClient(name: String): Result<Unit> = runCatching {
         api.deleteClient(ClientDeleteRequestDto(name)).ensureSuccess()
     }
@@ -493,6 +498,7 @@ class ActiveAdGuardRepository @Inject constructor(
     override suspend fun getClients() = current().getClients()
     override suspend fun addClient(client: ClientDto) = current().addClient(client)
     override suspend fun updateClient(originalName: String, client: ClientDto) = current().updateClient(originalName, client)
+    override suspend fun setClientSniProxy(request: ClientSniProxyRequestDto) = current().setClientSniProxy(request)
     override suspend fun deleteClient(name: String) = current().deleteClient(name)
     override suspend fun getDnsInfo() = current().getDnsInfo()
     override suspend fun setDnsConfig(config: DnsInfoDto) = current().setDnsConfig(config)

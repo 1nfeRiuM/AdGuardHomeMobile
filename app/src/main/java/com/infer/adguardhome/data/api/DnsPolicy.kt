@@ -14,6 +14,7 @@ data class DnsPolicy(
     @SerialName("allowed_domains") val allowed: List<String> = emptyList(),
     @SerialName("blocked_domains") val blocked: List<String> = emptyList(),
     val rewrites: List<PolicyRewrite> = emptyList(),
+    @SerialName("sni_proxy") val sniProxy: ClientSniProxyDto? = null,
 )
 
 @Serializable
@@ -25,4 +26,19 @@ data class PolicyUsage(
     val rejected: Long = 0,
     val today: Long = 0,
     @SerialName("this_month") val month: Long = 0,
+)
+
+@Serializable
+data class ClientSniProxyDto(
+    val enabled: Boolean = false,
+    val ipv4: String = "",
+    val ipv6: String = "",
+)
+
+@Serializable
+data class ClientSniProxyRequestDto(
+    val name: String,
+    val enabled: Boolean,
+    val ipv4: String? = null,
+    val ipv6: String? = null,
 )
