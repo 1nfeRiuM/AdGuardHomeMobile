@@ -1,87 +1,86 @@
 package com.infer.adguardhome.ui.clients
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Computer
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Devices
+import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.PhoneAndroid
 import androidx.compose.material.icons.rounded.Router
+import androidx.compose.material.icons.rounded.Sort
+import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material.icons.rounded.TabletAndroid
 import androidx.compose.material.icons.rounded.Tv
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.infer.adguardhome.data.api.BlockedServiceDto
 import com.infer.adguardhome.data.api.ClientDto
-import com.infer.adguardhome.data.api.DnsPolicy
-import com.infer.adguardhome.data.api.PolicyUsage
-import com.infer.adguardhome.data.api.SafeSearchConfigDto
 import com.infer.adguardhome.ui.oneui.*
 import java.time.OffsetDateTime
-import java.time.ZoneOffset
 
-@OptIn(ExperimentalMaterial3Api::class)
+private data class EditRequest(val initial: ClientDto, val originalName: String?, val section: ClientEditorSection = ClientEditorSection.GENERAL)
+
 @Composable
-fun ClientsScreen(
-    viewModel: ClientsViewModel = hiltViewModel(),
-) {
+fun ClientsScreen(viewModel: ClientsViewModel = hiltViewModel()) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val colors = OneUiTheme.colors
-
-    var search by remember { mutableStateOf("") }
-    var editingOriginalName by remember { mutableStateOf<String?>(null) }
-    var editingDraft by remember(state.generation) { mutableStateOf<ClientDto?>(null) }
+    var search by rememberSaveable { mutableStateOf("") }
+    var scope by rememberSaveable { mutableStateOf(ClientListScope.ALL.name) }
+    var sort by rememberSaveable { mutableStateOf(ClientSort.NAME.name) }
+    var sortExpanded by remember { mutableStateOf(false) }
+    var editing by remember(state.generation) { mutableStateOf<EditRequest?>(null) }
     var clientToDelete by remember(state.generation) { mutableStateOf<ClientDto?>(null) }
-
-    val persistentFiltered = state.persistentClients.filter { c ->
-        search.isBlank() ||
-            c.name.contains(search, true) ||
-            c.ids.any { it.contains(search, true) }
-    }
-    val autoFiltered = state.autoClients.filter { c ->
-        search.isBlank() ||
-            c.name.contains(search, true) ||
-            c.ip.contains(search, true)
-    }
+    val scopeValue = ClientListScope.valueOf(scope)
+    val sortValue = ClientSort.valueOf(sort)
+    // These are server-reported policy states, not online/offline indicators.
+    val now = OffsetDateTime.now()
+    val persistent = state.persistentClients.filter { it.matchesQuery(search, state.dotServer) }.sortedClients(sortValue, now)
+    val discovered = state.autoClients.filter { it.matchesQuery(search) }.sortedAutoClients(sortValue)
+    val showPersistent = scopeValue != ClientListScope.DISCOVERED
+    val showDiscovered = scopeValue != ClientListScope.PERSISTENT
+    val canEdit = !state.isLoading && !state.isRefreshing && !state.saving && state.error == null
+    val visibleCount = (if (showPersistent) persistent.size else 0) + (if (showDiscovered) discovered.size else 0)
 
     OneUiCollapsingScaffold(
         title = "Клиенты",
@@ -89,421 +88,157 @@ fun ClientsScreen(
         isRefreshing = state.isRefreshing,
         onRefresh = { viewModel.refresh() },
         actions = {
-            IconButton(onClick = {
-                editingOriginalName = null
-                editingDraft = ClientDto()
-            }) {
-                Icon(Icons.Rounded.Add, contentDescription = "Добавить клиента", tint = colors.accent)
+            Box {
+                IconButton(onClick = { sortExpanded = true }) {
+                    Icon(Icons.Rounded.Sort, contentDescription = "Сортировка: ${sortValue.label}", tint = colors.textPrimary)
+                }
+                DropdownMenu(expanded = sortExpanded, onDismissRequest = { sortExpanded = false }) {
+                    ClientSort.entries.forEach { option ->
+                        DropdownMenuItem(text = { Text(option.label, color = if (option == sortValue) colors.accent else colors.textPrimary) },
+                            onClick = { sort = option.name; sortExpanded = false })
+                    }
+                }
+            }
+            IconButton(enabled = canEdit, onClick = { editing = EditRequest(ClientDto(), null) }) {
+                Icon(Icons.Rounded.Add, contentDescription = "Добавить клиента", tint = if (canEdit) colors.accent else colors.textTertiary)
             }
         },
         pinnedSubHeader = {
-            OneUiSearchBar(
-                query = search,
-                onQueryChange = { search = it },
-                placeholder = "Поиск клиента по имени, IP или MAC...",
-            )
+            OneUiSearchBar(query = search, onQueryChange = { search = it }, placeholder = "Имя, ClientID, IP, MAC, тег…")
+            Spacer(Modifier.height(6.dp))
+            OneUiSegmentedControl(options = ClientListScope.entries.map { it.label }, selectedIndex = scopeValue.ordinal,
+                onSelect = { scope = ClientListScope.entries[it].name })
         },
     ) {
         state.message?.let { msg ->
-            item {
-                OneUiGroupCard(
-                    containerColor = colors.accentContainer,
-                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
-                ) {
+            item(key = "message") {
+                OneUiGroupCard(containerColor = colors.accentContainer, contentPadding = PaddingValues(12.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(msg, style = MaterialTheme.typography.bodyMedium, color = colors.textPrimary, modifier = Modifier.weight(1f))
-                        Text(
-                            text = "ОК",
-                            style = MaterialTheme.typography.labelLarge,
-                            color = colors.accent,
-                            modifier = Modifier.clickable { viewModel.clearMessage() }.padding(4.dp),
-                        )
+                        Text("ОК", style = MaterialTheme.typography.labelLarge, color = colors.accent,
+                            modifier = Modifier.clickable { viewModel.clearMessage() }.padding(8.dp))
                     }
                 }
             }
         }
-
-        if (state.error != null) {
-            item { OneUiErrorBanner(message = state.error!!, onRetry = { viewModel.refresh() }) }
-        }
-
-        item {
-            OneUiSectionHeader("Постоянные клиенты (${persistentFiltered.size})")
-        }
-        if (persistentFiltered.isEmpty()) {
-            item {
+        state.error?.let { error -> item(key = "error") { OneUiErrorBanner(message = error, onRetry = { viewModel.refresh() }) } }
+        if (state.isLoading) {
+            item(key = "loading") {
+                Box(Modifier.fillMaxWidth().padding(40.dp), contentAlignment = Alignment.Center) {
+                    CircularProgressIndicator(color = colors.accent)
+                }
+            }
+        } else if (visibleCount == 0) {
+            item(key = "empty") {
                 OneUiGroupCard {
-                    OneUiEmptyState(
-                        icon = Icons.Rounded.Devices,
-                        title = "Нет постоянных клиентов",
-                        subtitle = "Настройте индивидуальные правила, апстримы и блокировки для каждого устройства.",
-                    )
+                    OneUiEmptyState(icon = Icons.Rounded.Devices,
+                        title = if (search.isNotBlank()) "Клиенты не найдены" else "Нет клиентов",
+                        subtitle = if (search.isNotBlank()) "Попробуйте другое имя, IP, ClientID или тег." else "Добавьте постоянного клиента, чтобы настроить для него DNS.",
+                        actionLabel = if (search.isNotBlank()) "Очистить поиск" else if (canEdit && showPersistent) "Добавить клиента" else null,
+                        onAction = if (search.isNotBlank()) ({ search = "" }) else if (canEdit && showPersistent) ({ editing = EditRequest(ClientDto(), null) }) else null)
                 }
             }
         } else {
-            oneUiGroupedItems(
-                items = persistentFiltered,
-                key = { _, c -> "p_${c.name}" },
-                contentType = "persistent_client",
-                dividerStartIndent = 72.dp,
-            ) { _, client ->
-                val summary = buildString {
-                    client.policy?.let { policy ->
-                        val stateLabel = when {
-                            policy.disabled -> "DNS отключён"
-                            policy.expires.isNotBlank() && runCatching {
-                                !OffsetDateTime.parse(policy.expires).isAfter(OffsetDateTime.now())
-                            }.getOrDefault(false) -> "Срок истёк"
-                            else -> null
-                        }
-                        stateLabel?.let { append("$it  •  ") }
-                        if (policy.rate > 0) append("${policy.rate} запр/с  •  ")
-                        if (policy.daily > 0 && client.usage != null) {
-                            append("Сегодня ${client.usage.today}/${policy.daily}  •  ")
-                        }
-                    }
-                    append(client.ids.joinToString(", "))
-                    if (!client.useGlobalSettings) append("  •  Свои настройки")
-                    if (!client.useGlobalBlockedServices && client.blockedServices.isNotEmpty()) {
-                        append("  •  ${client.blockedServices.size} сервисов")
-                    }
+            if (showPersistent && persistent.isNotEmpty()) {
+                item(key = "persistent_header") { OneUiSectionHeader("Постоянные (${persistent.size})", actionLabel = if (canEdit) "Добавить" else null,
+                    onActionClick = if (canEdit) ({ editing = EditRequest(ClientDto(), null) }) else null) }
+                oneUiGroupedItems(items = persistent, key = { _, c -> "p_${c.name}" }, contentType = "persistent_client", dividerStartIndent = 64.dp) { _, client ->
+                    PersistentClientRow(client, now, state.dotServer, state.supportsPolicy || client.policy != null, canEdit,
+                        onEdit = { section -> editing = EditRequest(client, client.name, section) }, onDelete = { clientToDelete = client })
                 }
-                OneUiListRow(
-                    title = client.name,
-                    subtitle = summary,
-                    icon = clientIconForTags(client.tags),
-                    iconTint = if (client.useGlobalSettings) colors.accent else colors.purple,
-                    onClick = {
-                        editingOriginalName = client.name
-                        editingDraft = client
-                    },
-                    trailing = {
-                        IconButton(onClick = { clientToDelete = client }) {
-                            Icon(Icons.Rounded.DeleteOutline, contentDescription = "Удалить", tint = colors.danger)
-                        }
-                    },
-                )
             }
-        }
-
-        if (autoFiltered.isNotEmpty()) {
-            item {
-                OneUiSectionHeader("Обнаружены в сети (${autoFiltered.size})")
-            }
-            oneUiGroupedItems(
-                items = autoFiltered,
-                key = { _, a -> "a_${a.ip}_${a.name}" },
-                contentType = "auto_client",
-                dividerStartIndent = 72.dp,
-            ) { _, auto ->
-                OneUiListRow(
-                    title = auto.name.ifBlank { auto.ip },
-                    subtitle = "${auto.ip}  •  Источник: ${auto.source.uppercase()}",
-                    icon = Icons.Rounded.Router,
-                    iconTint = colors.adGuardGreen,
-                    trailing = {
-                        OneUiFilterChip(
-                            label = "Настроить",
-                            selected = false,
-                            onClick = {
-                                editingOriginalName = null
-                                editingDraft = ClientDto(
-                                    name = auto.name.ifBlank { auto.ip },
-                                    ids = listOf(auto.ip),
-                                )
-                            },
-                        )
-                    },
-                )
+            if (showDiscovered && discovered.isNotEmpty()) {
+                item(key = "discovered_header") { OneUiSectionHeader("Обнаружены в сети (${discovered.size})") }
+                oneUiGroupedItems(items = discovered, key = { _, a -> "a_${a.ip}_${a.name}" }, contentType = "auto_client", dividerStartIndent = 64.dp) { _, auto ->
+                    val configure = { editing = EditRequest(ClientDto(name = auto.name.ifBlank { auto.ip }, ids = listOf(auto.ip)), null) }
+                    OneUiListRow(title = auto.name.ifBlank { auto.ip }, subtitle = "${auto.ip}  •  ${auto.source.uppercase()}",
+                        icon = Icons.Rounded.Router, iconTint = colors.adGuardGreen, enabled = canEdit,
+                        onClick = configure, trailing = { OneUiFilterChip("Настроить", false, configure, enabled = canEdit, horizontalPadding = 8.dp) })
+                }
             }
         }
     }
 
-    editingDraft?.let { initial ->
-        ClientEditorSheet(
-            initial = initial,
-            state = state,
-            isNew = editingOriginalName == null,
-            supportedTags = state.supportedTags,
-            allServices = state.allServices,
-            onDismiss = { if (!state.saving) { viewModel.clearSaveError(); editingDraft = null } },
-            onSave = { updated ->
-                viewModel.saveClient(editingOriginalName, updated) { editingDraft = null }
-            },
-        )
+    editing?.let { request ->
+        ClientEditorSheet(initial = request.initial, state = state, isNew = request.originalName == null, startSection = request.section,
+            onDismiss = { if (!state.saving) { viewModel.clearSaveError(); editing = null } },
+            onSave = { updated -> viewModel.saveClient(request.originalName, updated) { editing = null } })
     }
-
-    clientToDelete?.let { target ->
-        OneUiBottomDialog(
-            onDismiss = { clientToDelete = null },
-            title = "Удалить клиента?",
-            subtitle = "Индивидуальные настройки для «${target.name}» будут удалены.",
-            confirmText = "Удалить",
-            isDestructive = true,
-            onConfirm = {
-                viewModel.deleteClient(target.name)
-                clientToDelete = null
-            },
-        )
+    clientToDelete?.let { client ->
+        OneUiBottomDialog(onDismiss = { clientToDelete = null }, title = "Удалить клиента?", subtitle = "Индивидуальные настройки для «${client.name}» будут удалены.",
+            confirmText = "Удалить", isDestructive = true, confirmEnabled = canEdit,
+            onConfirm = { viewModel.deleteClient(client.name); clientToDelete = null })
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun ClientEditorSheet(
-    initial: ClientDto,
-    state: ClientsUiState,
-    isNew: Boolean,
-    supportedTags: List<String>,
-    allServices: List<BlockedServiceDto>,
-    onDismiss: () -> Unit,
-    onSave: (ClientDto) -> Unit,
+private fun PersistentClientRow(
+    client: ClientDto, now: OffsetDateTime, dotServer: String, supportsPolicy: Boolean, canEdit: Boolean,
+    onEdit: (ClientEditorSection) -> Unit, onDelete: () -> Unit,
 ) {
     val colors = OneUiTheme.colors
     val clipboard = LocalClipboardManager.current
-    var copiedHost by remember(initial) { mutableStateOf<String?>(null) }
-    var name by remember(initial) { mutableStateOf(initial.name) }
-    var idsText by remember(initial) { mutableStateOf(initial.ids.joinToString("\n")) }
-    var tags by remember(initial) { mutableStateOf(initial.tags.toSet()) }
-    var useGlobalSettings by remember(initial) { mutableStateOf(initial.useGlobalSettings) }
-    var filtering by remember(initial) { mutableStateOf(initial.filteringEnabled) }
-    var safeBrowsing by remember(initial) { mutableStateOf(initial.safeBrowsingEnabled) }
-    var parental by remember(initial) { mutableStateOf(initial.parentalEnabled) }
-    var safeSearch by remember(initial) { mutableStateOf(initial.safeSearch?.enabled ?: initial.safeSearchEnabled) }
-    var useGlobalServices by remember(initial) { mutableStateOf(initial.useGlobalBlockedServices) }
-    var blockedServices by remember(initial) { mutableStateOf(initial.blockedServices.toSet()) }
-    var upstreamsText by remember(initial) { mutableStateOf(initial.upstreams.joinToString("\n")) }
-    var upstreamsCache by remember(initial) { mutableStateOf(initial.upstreamsCacheEnabled) }
-    var ignoreQueryLog by remember(initial) { mutableStateOf(initial.ignoreQueryLog) }
-    var ignoreStats by remember(initial) { mutableStateOf(initial.ignoreStatistics) }
-
-    val supported = state.supportsPolicy || initial.policy != null
-    var form by remember(initial) { mutableStateOf(PolicyForm(initial.policy ?: DnsPolicy())) }
-    val parsed = remember(form) { runCatching { form.parse() } }
-    var expanded by remember(initial) { mutableStateOf(initial.policy != null) }
-
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = colors.card,
-        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp, vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Text(
-                text = if (isNew) "Новый клиент" else "Клиент: ${initial.name}",
-                style = MaterialTheme.typography.headlineSmall,
-                color = colors.textPrimary,
-            )
-
-            OneUiTextField(value = name, onValueChange = { name = it }, label = "Имя клиента", placeholder = "Galaxy S25 Ultra")
-            OneUiTextField(
-                value = idsText,
-                onValueChange = { idsText = it },
-                label = "Идентификаторы (IP, CIDR, MAC, ClientID — по строкам)",
-                placeholder = "192.168.1.14\nAA:BB:CC:11:22:33",
-                singleLine = false,
-                minLines = 2,
-            )
-
-            if (supported) {
-                OneUiGroupCard(containerColor = colors.cardElevated) {
-                    OneUiSwitchRow(
-                        title = "Политика зашифрованного DNS",
-                        subtitle = if (expanded) "Свернуть настройки" else "Показать лимиты и правила ClientID",
-                        checked = expanded, onCheckedChange = { expanded = it },
-                    )
-                    AnimatedVisibility(visible = expanded) {
-                        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                            Text("Только для ClientID в DoT, DoH и DoQ. IP и MAC не участвуют.",
-                                color = colors.textSecondary)
-                            OneUiPrimaryButton(text = "Добавить случайный ClientID", onClick = {
-                                idsText = listOf(idsText.trim(), randomId()).filter(String::isNotBlank).joinToString("\n")
-                            })
-                            if (state.dotServer.isNotBlank()) {
-                                idsText.lines().map(String::trim).filter(clientLabel::matches).forEach { id ->
-                                    val host = "$id.${state.dotServer}"
-                                    OneUiListRow(
-                                        title = if (copiedHost == host) "DoT · скопировано" else "Адрес DoT",
-                                        subtitle = host,
-                                        trailing = {
-                                            IconButton(onClick = {
-                                                clipboard.setText(AnnotatedString(host))
-                                                copiedHost = host
-                                            }) {
-                                                Icon(Icons.Rounded.ContentCopy, contentDescription = "Скопировать адрес DoT",
-                                                    tint = colors.accent)
-                                            }
-                                        },
-                                    )
-                                }
-                            }
-                            initial.usage?.let { usage ->
-                                ClientQuotaSummary(initial.policy ?: DnsPolicy(), usage)
-                            }
-                            OneUiSwitchRow(title = "Отключить клиента", checked = form.disabled,
-                                onCheckedChange = { form = form.copy(disabled = it) })
-                            Text("0 снимает лимит. При burst = 0 используется скорость.", color = colors.textSecondary)
-                            Text("Скорость и квоты", style = MaterialTheme.typography.titleMedium, color = colors.textPrimary)
-                            OneUiTextField(form.rate, { form = form.copy(rate = it) }, "Запросов в секунду")
-                            OneUiTextField(form.burst, { form = form.copy(burst = it) }, "Запас запросов (burst)")
-                            OneUiTextField(form.daily, { form = form.copy(daily = it) }, "Квота на сутки")
-                            OneUiTextField(form.monthly, { form = form.copy(monthly = it) }, "Квота на месяц")
-                            OneUiTextField(form.expires, { form = form.copy(expires = it) }, "Действует до (RFC3339)",
-                                placeholder = "2027-01-01T00:00:00Z")
-                            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                items(listOf(1L, 7L, 30L)) { days ->
-                                    OneUiFilterChip(label = "$days дн.", selected = false, onClick = {
-                                        form = form.copy(expires = OffsetDateTime.now(ZoneOffset.UTC)
-                                            .plusDays(days).withNano(0).toInstant().toString())
-                                    })
-                                }
-                                item {
-                                    OneUiFilterChip(label = "Без срока", selected = form.expires.isBlank(),
-                                        onClick = { form = form.copy(expires = "") })
-                                }
-                            }
-                            Text("Домены и перезаписи", style = MaterialTheme.typography.titleMedium, color = colors.textPrimary)
-                            Text("По одному домену в строке, например example.org или *.example.org", color = colors.textSecondary)
-                            OneUiTextField(form.allowed, { form = form.copy(allowed = it) }, "Разрешённые домены", singleLine = false)
-                            OneUiTextField(form.blocked, { form = form.copy(blocked = it) }, "Заблокированные домены", singleLine = false)
-                            OneUiTextField(form.records, { form = form.copy(records = it) }, "Перезаписи DNS",
-                                placeholder = "*.lan.test A 192.0.2.1\nhost.test AAAA ::1\nalias.test CNAME host.test\nno.test NXDOMAIN",
-                                singleLine = false, minLines = 4)
-                            OneUiFilterChip(label = "Сбросить правила и лимиты", selected = false,
-                                onClick = { form = PolicyForm(DnsPolicy()) })
-                        }
-                    }
-                }
-                parsed.exceptionOrNull()?.message?.let { Text(it, color = colors.danger) }
-            }
-            if (supportedTags.isNotEmpty()) {
-                Text("Теги устройства", style = MaterialTheme.typography.labelMedium, color = colors.textSecondary)
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    items(supportedTags) { tag ->
-                        val sel = tag in tags
-                        OneUiFilterChip(
-                            label = tag,
-                            selected = sel,
-                            onClick = { tags = if (sel) tags - tag else tags + tag },
-                        )
-                    }
+    var expanded by remember(client.name) { mutableStateOf(false) }
+    val status = client.policyState(now)
+    val statusText = when (status) {
+        ClientPolicyState.DISABLED -> "DNS отключён"
+        ClientPolicyState.EXPIRED -> "Срок истёк"
+        ClientPolicyState.QUOTA_REACHED -> "Квота достигнута"
+        ClientPolicyState.CONFIGURED -> "Политика DNS"
+        ClientPolicyState.NONE -> null
+    }
+    val statusColor = when (status) {
+        ClientPolicyState.DISABLED, ClientPolicyState.EXPIRED -> colors.danger
+        ClientPolicyState.QUOTA_REACHED -> colors.warning
+        ClientPolicyState.CONFIGURED -> colors.adGuardGreen
+        ClientPolicyState.NONE -> colors.textSecondary
+    }
+    val hosts = dotHosts(client.ids, dotServer)
+    val idsLabel = client.ids.firstOrNull().orEmpty() + if (client.ids.size > 1) "  +${client.ids.size - 1}" else ""
+    val iconColor = if (status == ClientPolicyState.DISABLED || status == ClientPolicyState.EXPIRED) statusColor
+        else if (client.useGlobalSettings) colors.accent else colors.purple
+    Row(Modifier.fillMaxWidth().clickable(enabled = canEdit) { onEdit(ClientEditorSection.GENERAL) }.padding(start = 16.dp, end = 6.dp, top = 12.dp, bottom = 12.dp),
+        verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(42.dp).clip(RoundedCornerShape(14.dp)).background(iconColor.copy(alpha = 0.13f)),
+            contentAlignment = Alignment.Center) { Icon(clientIconForTags(client.tags), null, tint = iconColor, modifier = Modifier.size(23.dp)) }
+        Spacer(Modifier.width(10.dp))
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Text(client.name, style = MaterialTheme.typography.titleMedium, color = colors.textPrimary, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(idsLabel.ifBlank { "Нет идентификаторов" }, style = MaterialTheme.typography.bodySmall, color = colors.textSecondary,
+                maxLines = 1, overflow = TextOverflow.Ellipsis)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                statusText?.let { ClientBadge(it, statusColor) }
+                if (!client.useGlobalSettings || !client.useGlobalBlockedServices) ClientBadge("Свои настройки", colors.purple)
+                client.policy?.let { p ->
+                    if (p.rate > 0) ClientBadge("${p.rate} запр/с", colors.accent)
+                    if (p.daily > 0 && client.usage != null) ClientBadge("${formatCompactCount(client.usage.today)}/${formatCompactCount(p.daily)} · сутки", statusColor)
                 }
             }
-
-            OneUiGroupCard(containerColor = colors.cardElevated) {
-                OneUiSwitchRow(
-                    title = "Глобальные настройки",
-                    subtitle = "Наследовать параметры фильтрации с сервера",
-                    checked = useGlobalSettings,
-                    onCheckedChange = { useGlobalSettings = it },
-                )
-                if (!useGlobalSettings) {
-                    OneUiDivider()
-                    OneUiSwitchRow(title = "Фильтрация и списки", checked = filtering, onCheckedChange = { filtering = it })
-                    OneUiDivider()
-                    OneUiSwitchRow(title = "Безопасный просмотр", checked = safeBrowsing, onCheckedChange = { safeBrowsing = it })
-                    OneUiDivider()
-                    OneUiSwitchRow(title = "Родительский контроль", checked = parental, onCheckedChange = { parental = it })
-                    OneUiDivider()
-                    OneUiSwitchRow(title = "Безопасный поиск", checked = safeSearch, onCheckedChange = { safeSearch = it })
-                }
+        }
+        Box {
+            IconButton(onClick = { expanded = true }) { Icon(Icons.Rounded.MoreVert, "Действия: ${client.name}", tint = colors.textSecondary) }
+            DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+                DropdownMenuItem(text = { Text("Редактировать") }, leadingIcon = { Icon(Icons.Rounded.Edit, null) }, enabled = canEdit,
+                    onClick = { expanded = false; onEdit(ClientEditorSection.GENERAL) })
+                if (supportsPolicy) DropdownMenuItem(text = { Text("Лимиты и квоты") }, leadingIcon = { Icon(Icons.Rounded.Speed, null) }, enabled = canEdit,
+                    onClick = { expanded = false; onEdit(ClientEditorSection.POLICY) })
+                if (client.ids.isNotEmpty()) DropdownMenuItem(text = { Text("Копировать идентификаторы") }, leadingIcon = { Icon(Icons.Rounded.ContentCopy, null) },
+                    onClick = { expanded = false; clipboard.setText(AnnotatedString(client.ids.joinToString("\n"))) })
+                if (hosts.isNotEmpty()) DropdownMenuItem(text = { Text(if (hosts.size == 1) "Копировать DoT" else "Копировать DoT-адреса") },
+                    leadingIcon = { Icon(Icons.Rounded.ContentCopy, null) }, onClick = { expanded = false; clipboard.setText(AnnotatedString(hosts.joinToString("\n"))) })
+                DropdownMenuItem(text = { Text("Удалить", color = colors.danger) }, leadingIcon = { Icon(Icons.Rounded.DeleteOutline, null, tint = colors.danger) },
+                    enabled = canEdit, onClick = { expanded = false; onDelete() })
             }
-
-            OneUiGroupCard(containerColor = colors.cardElevated) {
-                OneUiSwitchRow(
-                    title = "Глобальные блокировки сервисов",
-                    checked = useGlobalServices,
-                    onCheckedChange = { useGlobalServices = it },
-                )
-                if (!useGlobalServices && allServices.isNotEmpty()) {
-                    OneUiDivider()
-                    LazyRow(
-                        contentPadding = PaddingValues(14.dp),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        items(allServices) { svc ->
-                            val sel = svc.id in blockedServices
-                            OneUiFilterChip(
-                                label = svc.name,
-                                selected = sel,
-                                selectedColor = colors.danger,
-                                onClick = {
-                                    blockedServices = if (sel) blockedServices - svc.id else blockedServices + svc.id
-                                },
-                            )
-                        }
-                    }
-                }
-            }
-
-            OneUiTextField(
-                value = upstreamsText,
-                onValueChange = { upstreamsText = it },
-                label = "Индивидуальные Upstream DNS (опционально)",
-                placeholder = "https://cloudflare-dns.com/dns-query",
-                singleLine = false,
-                minLines = 2,
-            )
-
-            OneUiGroupCard(containerColor = colors.cardElevated) {
-                OneUiSwitchRow(
-                    title = "Отдельный кэш апстримов",
-                    checked = upstreamsCache,
-                    onCheckedChange = { upstreamsCache = it },
-                )
-                OneUiDivider()
-                OneUiSwitchRow(
-                    title = "Игнорировать в журнале запросов",
-                    checked = ignoreQueryLog,
-                    onCheckedChange = { ignoreQueryLog = it },
-                )
-                OneUiDivider()
-                OneUiSwitchRow(
-                    title = "Игнорировать в статистике",
-                    checked = ignoreStats,
-                    onCheckedChange = { ignoreStats = it },
-                )
-            }
-
-            state.saveError?.let { Text(it, color = colors.danger) }
-            OneUiPrimaryButton(
-                text = if (state.saving) "Сохранение…" else "Сохранить клиента",
-                enabled = !state.saving && parsed.isSuccess && name.isNotBlank() && idsText.isNotBlank(),
-                onClick = {
-                    val idList = idsText.lines().map { it.trim() }.filter { it.isNotEmpty() }
-                    val upList = upstreamsText.lines().map { it.trim() }.filter { it.isNotEmpty() }
-                    onSave(
-                        initial.copy(
-                            policy = parsed.getOrNull()?.takeIf { supported && (initial.policy != null || it != DnsPolicy()) },
-                            name = name.trim(),
-                            ids = idList,
-                            tags = tags.toList(),
-                            useGlobalSettings = useGlobalSettings,
-                            filteringEnabled = filtering,
-                            safeBrowsingEnabled = safeBrowsing,
-                            parentalEnabled = parental,
-                            safeSearchEnabled = safeSearch,
-                            safeSearch = (initial.safeSearch ?: SafeSearchConfigDto()).copy(enabled = safeSearch),
-                            useGlobalBlockedServices = useGlobalServices,
-                            blockedServices = blockedServices.toList(),
-                            upstreams = upList,
-                            upstreamsCacheEnabled = upstreamsCache,
-                            ignoreQueryLog = ignoreQueryLog,
-                            ignoreStatistics = ignoreStats,
-                        )
-                    )
-                },
-                modifier = Modifier.fillMaxWidth(),
-            )
-            Spacer(Modifier.height(22.dp))
         }
     }
+}
+
+@Composable
+private fun ClientBadge(label: String, color: Color) {
+    Text(label, style = MaterialTheme.typography.labelSmall, color = color, fontWeight = FontWeight.Medium,
+        modifier = Modifier.clip(OneUiPillShape).background(color.copy(alpha = 0.12f)).padding(horizontal = 7.dp, vertical = 3.dp),
+        maxLines = 1, overflow = TextOverflow.Ellipsis)
 }
 
 private fun clientIconForTags(tags: List<String>): ImageVector = when {
@@ -512,48 +247,4 @@ private fun clientIconForTags(tags: List<String>): ImageVector = when {
     tags.any { it.contains("tv") } -> Icons.Rounded.Tv
     tags.any { it.contains("pc") || it.contains("laptop") || it.contains("windows") || it.contains("macos") } -> Icons.Rounded.Computer
     else -> Icons.Rounded.Devices
-}
-
-@Composable
-private fun ClientQuotaSummary(policy: DnsPolicy, usage: PolicyUsage) {
-    val colors = OneUiTheme.colors
-    Column(
-        modifier = Modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        Text("Использование (UTC)", style = MaterialTheme.typography.titleMedium, color = colors.textPrimary)
-        Text("Принято: ${usage.accepted} · отклонено: ${usage.rejected}",
-            style = MaterialTheme.typography.bodyMedium, color = colors.textSecondary)
-        Text("Действующие лимиты на сервере", style = MaterialTheme.typography.labelSmall, color = colors.textSecondary)
-        QuotaProgress("Сегодня", usage.today, policy.daily)
-        QuotaProgress("За месяц", usage.month, policy.monthly)
-    }
-}
-
-@Composable
-private fun QuotaProgress(label: String, used: Long, limit: Long) {
-    val colors = OneUiTheme.colors
-    val ratio = quotaFraction(used, limit)
-    val color = when {
-        ratio == null -> colors.textPrimary
-        ratio >= 1f -> colors.danger
-        ratio >= 0.8f -> colors.warning
-        else -> colors.adGuardGreen
-    }
-    Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-        Text(
-            text = if (ratio == null) "$label: $used (без лимита)" else "$label: $used / $limit",
-            style = MaterialTheme.typography.bodyMedium,
-            color = color,
-        )
-        if (ratio != null) {
-            val progress by animateFloatAsState(ratio, label = "quota")
-            LinearProgressIndicator(
-                progress = { progress },
-                modifier = Modifier.fillMaxWidth(),
-                color = color,
-                trackColor = colors.divider,
-            )
-        }
-    }
 }

@@ -88,9 +88,10 @@ class ClientsViewModel @Inject constructor(
 
     fun saveClient(originalName: String?, client: ClientDto, onSaved: () -> Unit) {
         val generation = _uiState.value.generation
-        if (_uiState.value.saving) return
+        if (_uiState.value.saving || _uiState.value.error != null) return
         _uiState.update { it.copy(saving = true, saveError = null) }
         viewModelScope.launch {
+            if (generation != _uiState.value.generation) return@launch
             val res = if (originalName == null) {
                 repository.addClient(client)
             } else {
@@ -112,13 +113,17 @@ class ClientsViewModel @Inject constructor(
     fun clearSaveError() { _uiState.update { it.copy(saveError = null) } }
 
     fun deleteClient(name: String) {
+        val generation = _uiState.value.generation
+        if (_uiState.value.saving || _uiState.value.error != null) return
+        _uiState.update { it.copy(saving = true, saveError = null) }
         viewModelScope.launch {
+            if (generation != _uiState.value.generation) return@launch
             val res = repository.deleteClient(name)
+            if (generation != _uiState.value.generation) return@launch
             _uiState.update {
-                it.copy(
+                it.copy(saving = false,
                     message = if (res.isSuccess) "Клиент «$name» удалён"
-                    else res.exceptionOrNull()?.localizedMessage
-                )
+                    else res.exceptionOrNull()?.localizedMessage ?: "Удалить клиента не удалось")
             }
             refresh()
         }
