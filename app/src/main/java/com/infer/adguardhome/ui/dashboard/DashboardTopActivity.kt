@@ -210,10 +210,9 @@ private fun ActivityPreviewPanel(
             } else {
                 Column(Modifier.fillMaxWidth()) {
                     slots.forEachIndexed { index, row ->
-                        if (row == null) {
-                            Spacer(Modifier.height(rowHeight))
-                        } else {
-                            val (name, count) = row
+                        if (row != null) {
+                            val name = row.first
+                            val count = row.second
                             Box(Modifier.fillMaxWidth().height(rowHeight), contentAlignment = Alignment.Center) {
                                 OneUiHorizontalBarItem(
                                     label = name,
@@ -226,6 +225,8 @@ private fun ActivityPreviewPanel(
                                     HorizontalDivider(Modifier.align(Alignment.BottomCenter).padding(horizontal = 8.dp), thickness = 0.7.dp, color = colors.divider)
                                 }
                             }
+                        } else {
+                            Spacer(Modifier.height(rowHeight))
                         }
                     }
                 }
