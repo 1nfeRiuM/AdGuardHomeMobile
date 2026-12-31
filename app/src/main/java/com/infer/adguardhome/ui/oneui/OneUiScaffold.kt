@@ -42,7 +42,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -80,8 +82,9 @@ fun OneUiCollapsingScaffold(
     val colors = OneUiTheme.colors
     val window = LocalOneUiWindow.current
     val compact = fixedHeader || window.compactHeader
-    val inlineSubtitle = fixedHeader && !subtitle.isNullOrBlank()
-    val effectiveBottom = if (window.sideNavigation) minOf(bottomPadding, 22.dp) else bottomPadding
+    val inlineSubtitle = compact && !subtitle.isNullOrBlank()
+    val tabStateHolder = rememberSaveableStateHolder()
+    val effectiveBottom = if (window.sideNavigation) minOf(bottomPadding, 16.dp) else bottomPadding
 
     fun collapseProgress(): Float = if (listState.firstVisibleItemIndex > 0) {
         1f
@@ -140,6 +143,9 @@ fun OneUiCollapsingScaffold(
                         )
                     }
 
+                    if (window.inlineHeaderBadge && headerBadge != null) {
+                        Box(Modifier.widthIn(max = 160.dp).padding(end = 4.dp)) { headerBadge() }
+                    }
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(2.dp),
@@ -161,7 +167,7 @@ fun OneUiCollapsingScaffold(
             fun RenderList(targetListState: LazyListState, listContent: LazyListScope.() -> Unit) {
                 LazyColumn(
                     state = targetListState,
-                    modifier = Modifier.fillMaxSize().then(
+                    modifier = Modifier.fillMaxSize().clipToBounds().then(
                         if (window.sideNavigation) Modifier.windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Bottom))
                         else Modifier
                     ),
@@ -175,7 +181,7 @@ fun OneUiCollapsingScaffold(
                     // One UI Expandable Viewing Area (item 0)
                     item(key = "__oneui_expanded_header__", contentType = "header") {
                         if (compact) {
-                            if ((!inlineSubtitle && !subtitle.isNullOrBlank()) || headerBadge != null) {
+                            if ((!inlineSubtitle && !subtitle.isNullOrBlank()) || (headerBadge != null && !window.inlineHeaderBadge)) {
                                 Row(
                                     modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 6.dp),
                                     verticalAlignment = Alignment.CenterVertically,
@@ -237,16 +243,19 @@ fun OneUiCollapsingScaffold(
                         targetState = animatedTabKey,
                         transitionSpec = {
                             val dir = if (targetState >= initialState) 1 else -1
-                            (slideInHorizontally(tween(240, easing = FastOutSlowInEasing)) { (it * 0.22f * dir).toInt() } +
+                            if (window.landscape) fadeIn(tween(110)) togetherWith fadeOut(tween(80))
+                            else (slideInHorizontally(tween(240, easing = FastOutSlowInEasing)) { (it * 0.22f * dir).toInt() } +
                                 fadeIn(tween(200))) togetherWith
                                 (slideOutHorizontally(tween(200, easing = FastOutSlowInEasing)) { (-it * 0.16f * dir).toInt() } +
                                     fadeOut(tween(150)))
                         },
                         label = "oneUiScaffoldTabTransition",
-                        modifier = Modifier.fillMaxSize(),
+                        modifier = Modifier.fillMaxSize().clipToBounds(),
                     ) { tabKey ->
-                        val tabListState = rememberLazyListState()
-                        RenderList(tabListState) { tabContent(tabKey) }
+                        tabStateHolder.SaveableStateProvider(tabKey) {
+                            val tabListState = rememberLazyListState()
+                            RenderList(tabListState) { tabContent(tabKey) }
+                        }
                     }
                 } else {
                     RenderList(listState, content)
@@ -262,7 +271,7 @@ fun OneUiCollapsingScaffold(
                     bodyComposable()
                 }
             } else {
-                Box(modifier = Modifier.weight(1f)) {
+                Box(modifier = Modifier.weight(1f).clipToBounds()) {
                     bodyComposable()
                 }
             }

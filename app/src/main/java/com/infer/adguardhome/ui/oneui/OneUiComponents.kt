@@ -1011,15 +1011,16 @@ fun OneUiEmptyState(
     onAction: (() -> Unit)? = null,
 ) {
     val colors = OneUiTheme.colors
+    val compact = LocalOneUiWindow.current.compactHeight
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 24.dp, vertical = 48.dp),
+            .padding(horizontal = 24.dp, vertical = if (compact) 12.dp else 48.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Box(
             modifier = Modifier
-                .size(64.dp)
+                .size(if (compact) 40.dp else 64.dp)
                 .clip(RoundedCornerShape(22.dp))
                 .background(colors.cardElevated),
             contentAlignment = Alignment.Center,
@@ -1028,10 +1029,10 @@ fun OneUiEmptyState(
                 imageVector = icon,
                 contentDescription = null,
                 tint = colors.textSecondary,
-                modifier = Modifier.size(30.dp),
+                modifier = Modifier.size(if (compact) 22.dp else 30.dp),
             )
         }
-        Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.height(if (compact) 6.dp else 16.dp))
         Text(
             text = title,
             style = MaterialTheme.typography.titleMedium,
@@ -1046,7 +1047,7 @@ fun OneUiEmptyState(
             textAlign = TextAlign.Center,
         )
         if (actionLabel != null && onAction != null) {
-            Spacer(Modifier.height(18.dp))
+            Spacer(Modifier.height(if (compact) 8.dp else 18.dp))
             OneUiPrimaryButton(text = actionLabel, onClick = onAction)
         }
     }

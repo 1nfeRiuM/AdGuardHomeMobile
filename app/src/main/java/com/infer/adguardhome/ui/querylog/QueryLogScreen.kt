@@ -26,6 +26,9 @@ import androidx.compose.material.icons.rounded.CheckCircleOutline
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.DeleteSweep
 import androidx.compose.material.icons.rounded.History
+import androidx.compose.material.icons.rounded.ExpandMore
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material.icons.rounded.PlayCircleOutline
 import androidx.compose.material.icons.rounded.StopCircle
 import androidx.compose.material3.CircularProgressIndicator
@@ -84,6 +87,9 @@ fun QueryLogScreen(
     val clipboard = LocalClipboardManager.current
     val listState = rememberLazyListState()
 
+    var filterMenu by remember { mutableStateOf(false) }
+    LaunchedEffect(state.search, state.statusFilter, state.generation) { listState.scrollToItem(0) }
+
     var selectedEntry by remember(state.generation) { mutableStateOf<QueryLogItemDto?>(null) }
     var showClearDialog by remember(state.generation) { mutableStateOf(false) }
     var rewriteDomain by remember(state.generation) { mutableStateOf<String?>(null) }
@@ -113,7 +119,8 @@ fun QueryLogScreen(
 
     OneUiCollapsingScaffold(
         title = "Журнал запросов",
-        subtitle = "${state.items.size} записей" + when {
+        fixedHeader = true,
+        subtitle = (if (state.isLoading) "Загрузка…" else "${state.items.size} записей") + when {
             state.liveMode && state.items.size > 50 -> "  •  LIVE на паузе"
             state.liveMode -> "  •  LIVE"
             else -> ""
@@ -146,7 +153,24 @@ fun QueryLogScreen(
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OneUiSearchBar(state.search, viewModel::onSearchChanged, "Домен или клиент…", Modifier.weight(0.9f))
-                    filterItems(Modifier.weight(1.1f))
+                    Box(Modifier.weight(0.65f)) {
+                        val label = queryLogFilters.firstOrNull { it.first == state.statusFilter }?.second ?: "Все"
+                        Row(Modifier.fillMaxWidth().clip(OneUiPillShape).background(colors.cardElevated)
+                            .clickable { filterMenu = true }.padding(horizontal = 12.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(label, color = if (state.statusFilter == "all") colors.textPrimary else colors.accent,
+                                style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f),
+                                maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Icon(Icons.Rounded.ExpandMore, "Фильтр журнала", tint = colors.textSecondary)
+                        }
+                        DropdownMenu(expanded = filterMenu, onDismissRequest = { filterMenu = false }) {
+                            queryLogFilters.forEach { (code, option) ->
+                                DropdownMenuItem(text = { Text(option, color = if (code == state.statusFilter) colors.accent else colors.textPrimary) },
+                                    onClick = { filterMenu = false; viewModel.onStatusFilterSelected(code) })
+                            }
+                        }
+                    }
                 }
             } else {
                 OneUiSearchBar(state.search, viewModel::onSearchChanged, "Поиск по домену или клиенту...")
@@ -182,7 +206,7 @@ fun QueryLogScreen(
 
         if (state.isLoading && state.items.isEmpty()) {
             item {
-                Box(Modifier.fillMaxWidth().padding(48.dp), contentAlignment = Alignment.Center) {
+                Box(Modifier.fillMaxWidth().padding(if (LocalOneUiWindow.current.compactHeight) 20.dp else 48.dp), contentAlignment = Alignment.Center) {
                     CircularProgressIndicator(color = colors.accent)
                 }
             }

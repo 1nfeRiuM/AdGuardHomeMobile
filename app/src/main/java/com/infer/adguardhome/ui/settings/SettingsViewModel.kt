@@ -242,6 +242,8 @@ class SettingsViewModel @Inject constructor(
 
     // ---- DNS & Access ----
     fun saveDnsConfig(config: DnsInfoDto) = viewModelScope.launch {
+        val current = _state.value
+        if (!current.dnsInfoLoaded || config.copy(nxdomainRetry = current.dnsInfo.nxdomainRetry) == current.dnsInfo) return@launch
         repository.setDnsConfig(config)
             .onSuccess { _state.update { it.copy(dnsInfo = config.copy(nxdomainRetry = it.dnsInfo.nxdomainRetry), message = "Настройки DNS сохранены") } }
             .onFailure { notifyError(it) }

@@ -48,6 +48,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.infer.adguardhome.data.api.StatsDto
 import com.infer.adguardhome.ui.oneui.OneUiDivider
+import com.infer.adguardhome.ui.oneui.LocalOneUiWindow
 import com.infer.adguardhome.ui.oneui.OneUiGroupCard
 import com.infer.adguardhome.ui.oneui.OneUiHorizontalBarItem
 import com.infer.adguardhome.ui.oneui.OneUiSectionHeader
@@ -114,11 +115,12 @@ internal fun DashboardTopActivity(
     val barColor = category.tint()
     // The row height grows with the system font scale without changing on tab selection.
     val typography = MaterialTheme.typography
+    val compact = LocalOneUiWindow.current.compactHeight
     val rowHeight = with(LocalDensity.current) {
-        maxOf(48.dp, maxOf(typography.bodyMedium.lineHeight.toDp(), typography.labelLarge.lineHeight.toDp()) + 26.dp)
+        maxOf(if (compact) 40.dp else 48.dp, maxOf(typography.bodyMedium.lineHeight.toDp(), typography.labelLarge.lineHeight.toDp()) + if (compact) 20.dp else 26.dp)
     }
 
-    val footerHeight = with(LocalDensity.current) { maxOf(48.dp, typography.labelLarge.lineHeight.toDp() + 24.dp) }
+    val footerHeight = with(LocalDensity.current) { maxOf(if (compact) 40.dp else 48.dp, typography.labelLarge.lineHeight.toDp() + if (compact) 16.dp else 24.dp) }
     OneUiSectionHeader("Топ активности")
     OneUiGroupCard(contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp)) {
         // Use the exact same sliding, draggable capsule as the Filters screen.

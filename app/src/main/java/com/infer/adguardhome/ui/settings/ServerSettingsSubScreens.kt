@@ -561,32 +561,31 @@ fun DnsSettingsScreen(
                         onClick = { viewModel.clearDnsCache() },
                         modifier = Modifier.weight(1f),
                     )
+                    val candidate = d.copy(
+                        upstreamDns = upstreams.lines().map { it.trim() }.filter { it.isNotEmpty() },
+                        fallbackDns = fallback.lines().map { it.trim() }.filter { it.isNotEmpty() },
+                        bootstrapDns = bootstrap.lines().map { it.trim() }.filter { it.isNotEmpty() },
+                        localPtrUpstreams = privatePtr.lines().map { it.trim() }.filter { it.isNotEmpty() },
+                        upstreamMode = if (d.upstreamMode.isBlank() && upstreamMode == "load_balance") d.upstreamMode else upstreamMode,
+                        ratelimit = rateLimit.toIntOrNull() ?: d.ratelimit,
+                        ednsCsEnabled = edns,
+                        dnssecEnabled = dnssec,
+                        disableIpv6 = disableIpv6,
+                        blockingMode = if (d.blockingMode.isBlank() && blockingMode == "default") d.blockingMode else blockingMode,
+                        blockingIpv4 = blockingIpv4,
+                        blockingIpv6 = blockingIpv6,
+                        blockedResponseTtl = blockedTtl.toIntOrNull() ?: d.blockedResponseTtl,
+                        cacheSize = cacheSize.toLongOrNull() ?: d.cacheSize,
+                        cacheTtlMin = cacheMinTtl.toIntOrNull() ?: d.cacheTtlMin,
+                        cacheTtlMax = cacheMaxTtl.toIntOrNull() ?: d.cacheTtlMax,
+                        cacheOptimistic = cacheOptimistic,
+                    )
+                    val numericValid = rateLimit.toIntOrNull() != null && blockedTtl.toIntOrNull() != null &&
+                        cacheSize.toLongOrNull() != null && cacheMinTtl.toIntOrNull() != null && cacheMaxTtl.toIntOrNull() != null
                     OneUiPrimaryButton(
                         text = "Сохранить DNS",
-                        enabled = state.dnsInfoLoaded && !state.isSavingNxdomainRetry,
-                        onClick = {
-                            viewModel.saveDnsConfig(
-                                d.copy(
-                                    upstreamDns = upstreams.lines().map { it.trim() }.filter { it.isNotEmpty() },
-                                    fallbackDns = fallback.lines().map { it.trim() }.filter { it.isNotEmpty() },
-                                    bootstrapDns = bootstrap.lines().map { it.trim() }.filter { it.isNotEmpty() },
-                                    localPtrUpstreams = privatePtr.lines().map { it.trim() }.filter { it.isNotEmpty() },
-                                    upstreamMode = upstreamMode,
-                                    ratelimit = rateLimit.toIntOrNull() ?: d.ratelimit,
-                                    ednsCsEnabled = edns,
-                                    dnssecEnabled = dnssec,
-                                    disableIpv6 = disableIpv6,
-                                    blockingMode = blockingMode,
-                                    blockingIpv4 = blockingIpv4,
-                                    blockingIpv6 = blockingIpv6,
-                                    blockedResponseTtl = blockedTtl.toIntOrNull() ?: d.blockedResponseTtl,
-                                    cacheSize = cacheSize.toLongOrNull() ?: d.cacheSize,
-                                    cacheTtlMin = cacheMinTtl.toIntOrNull() ?: 0,
-                                    cacheTtlMax = cacheMaxTtl.toIntOrNull() ?: 0,
-                                    cacheOptimistic = cacheOptimistic,
-                                )
-                            )
-                        },
+                        enabled = state.dnsInfoLoaded && !state.isSavingNxdomainRetry && numericValid && candidate != d,
+                        onClick = { viewModel.saveDnsConfig(candidate) },
                         modifier = Modifier.weight(1f),
                     )
                 }

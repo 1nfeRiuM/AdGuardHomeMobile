@@ -246,7 +246,7 @@ fun DashboardScreen(
 
                 val heroAccent by animateColorAsState(targetAccent, label = "protectionAccent")
                 val heroBg by animateColorAsState(targetBg, label = "protectionBackground")
-                OneUiGroupCard(contentPadding = PaddingValues(20.dp)) {
+                OneUiGroupCard(contentPadding = PaddingValues(if (window.landscape) 14.dp else 20.dp)) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
@@ -335,7 +335,7 @@ fun DashboardScreen(
                                 color = colors.textPrimary)
                             Text(dnsPeriodLabel(stats.dnsQueries.size, stats.timeUnits),
                                 style = MaterialTheme.typography.labelMedium, color = colors.textSecondary)
-                            Spacer(Modifier.height(5.dp))
+                            Spacer(Modifier.height(if (window.landscape) 2.dp else 5.dp))
                             Text("Доля блокировок", style = MaterialTheme.typography.bodySmall,
                                 color = colors.textSecondary)
                         }
@@ -344,7 +344,7 @@ fun DashboardScreen(
                             accentColor = colors.danger,
                             centerTitle = String.format("%.1f%%", blockedPct),
                             centerSubtitle = "",
-                            size = 72.dp,
+                            size = if (window.landscape) 54.dp else 72.dp,
                         )
                     }
                     Spacer(Modifier.height(8.dp))

@@ -38,6 +38,8 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -76,6 +78,8 @@ fun ClientsScreen(viewModel: ClientsViewModel = hiltViewModel()) {
     var editing by remember(state.generation) { mutableStateOf<EditRequest?>(null) }
     var proxyEditor by remember(state.generation) { mutableStateOf<Pair<ClientDto, Boolean>?>(null) }
     var clientToDelete by remember(state.generation) { mutableStateOf<ClientDto?>(null) }
+    val listState = rememberLazyListState()
+    LaunchedEffect(search, scope, sort, state.generation) { listState.scrollToItem(0) }
     val scopeValue = ClientListScope.valueOf(scope)
     val sortValue = ClientSort.valueOf(sort)
     // These are server-reported policy states, not online/offline indicators.
@@ -90,6 +94,7 @@ fun ClientsScreen(viewModel: ClientsViewModel = hiltViewModel()) {
     OneUiCollapsingScaffold(
         title = "Клиенты",
         fixedHeader = true,
+        listState = listState,
         subtitle = "${state.persistentClients.size} постоянных  •  ${state.autoClients.size} обнаружено",
         isRefreshing = state.isRefreshing,
         onRefresh = { viewModel.refresh() },

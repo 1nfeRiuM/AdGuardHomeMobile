@@ -30,6 +30,18 @@ class OneUiWindowTest {
         assertFalse(small.inlineFilters)
     }
 
+    @Test fun wideLandscapeKeepsHorizontalGesturesLocalAndUsesInlineEditor() {
+        val wide = OneUiWindow(892, 412)
+        assertFalse(wide.allowPageSwipes)
+        assertTrue(wide.inlineHeaderBadge)
+        assertTrue(wide.inlineClientEditor)
+        val narrow = OneUiWindow(580, 320)
+        assertFalse(narrow.allowPageSwipes)
+        assertFalse(narrow.inlineHeaderBadge)
+        assertFalse(narrow.inlineClientEditor)
+        assertTrue(OneUiWindow(412, 892).allowPageSwipes)
+    }
+
     @Test fun smallMultiWindowKeepsCompactHeaderNotRail() {
         val small = OneUiWindow(360, 300)
         assertFalse(small.sideNavigation)

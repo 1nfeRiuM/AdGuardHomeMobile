@@ -138,6 +138,7 @@ fun FiltersScreen(
 
     OneUiCollapsingScaffold(
         title = "Фильтры",
+        fixedHeader = true,
         subtitle = "${formatCompactCount(totalRules)} правил  •  $blockedServicesCount сервисов  •  ${state.rewrites.size} перезаписей",
         isRefreshing = state.isRefreshing,
         onRefresh = { viewModel.refreshAll() },

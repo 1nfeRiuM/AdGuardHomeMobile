@@ -47,6 +47,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.navigation.NavBackStackEntry
 import androidx.navigation.compose.NavHost
@@ -123,13 +124,14 @@ fun AdGuardAppNavHost() {
         NavHost(
             navController = navController,
             startDestination = Routes.MAIN,
-            enterTransition = { oneUiPushEnter() },
-            exitTransition = { oneUiPushExit() },
-            popEnterTransition = { oneUiPopEnter() },
-            popExitTransition = { oneUiPopExit() },
+            enterTransition = { if (window.landscape) fadeIn(tween(110)) else oneUiPushEnter() },
+            exitTransition = { if (window.landscape) ExitTransition.None else oneUiPushExit() },
+            popEnterTransition = { if (window.landscape) fadeIn(tween(110)) else oneUiPopEnter() },
+            popExitTransition = { if (window.landscape) ExitTransition.None else oneUiPopExit() },
             modifier = Modifier
                 .fillMaxSize()
                 .background(colors.background)
+                .clipToBounds()
                 .then(if (window.landscape) Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)) else Modifier),
         ) {
             composable(Routes.MAIN) {
@@ -168,6 +170,8 @@ private fun MainTabsShell(
     onOpenDhcpSettings: () -> Unit,
     onOpenTlsSettings: () -> Unit,
 ) {
+    val window = LocalOneUiWindow.current
+    val sideNav = window.sideNavigation
     val pagerState = rememberPagerState(initialPage = 0, pageCount = { TopLevelNavItems.size })
     val coroutineScope = rememberCoroutineScope()
     var pendingQueryLogSearch by rememberSaveable { mutableStateOf("") }
@@ -193,6 +197,10 @@ private fun MainTabsShell(
         tabAnimJob?.cancel()
         if (target == pagerState.currentPage && abs(pagerState.currentPageOffsetFraction) < 0.001f) return
         tabAnimJob = coroutineScope.launch {
+            if (sideNav) {
+                pagerState.scrollToPage(target)
+                return@launch
+            }
             pagerState.animateScrollToPage(
                 page = target,
                 animationSpec = spring(
@@ -203,12 +211,19 @@ private fun MainTabsShell(
         }
     }
 
+    LaunchedEffect(sideNav) {
+        if (sideNav) {
+            scrubProgress.value = null
+            tabAnimJob?.cancel()
+            pagerState.scrollToPage(pagerState.currentPage)
+        }
+    }
+
     // Back gesture from secondary tabs smoothly slides back to Overview
     BackHandler(enabled = pagerState.currentPage != 0) {
         animateToTab(0)
     }
 
-    val sideNav = LocalOneUiWindow.current.sideNavigation
     Row(modifier = Modifier.fillMaxSize()) {
         if (sideNav) {
             OneUiSideNavRail(TopLevelNavItems, pagerState.currentPage, ::animateToTab)
@@ -217,7 +232,8 @@ private fun MainTabsShell(
         Box(modifier = Modifier.weight(1f).fillMaxSize()) {
             HorizontalPager(
                 state = pagerState,
-                beyondViewportPageCount = 4, // Keep all 5 top-level tabs warm in memory for instant 120fps sliding!
+                beyondViewportPageCount = 4, // Preserve each tab's scroll and draft state.
+                userScrollEnabled = window.allowPageSwipes, // Horizontal controls must never move the landscape screen.
                 key = { TopLevelNavItems[it].route },
                 modifier = Modifier.fillMaxSize(),
             ) { page ->

@@ -10,6 +10,9 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -40,6 +43,7 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.Surface
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -58,6 +62,8 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import com.infer.adguardhome.data.api.BlockedServiceDto
 import com.infer.adguardhome.data.api.ClientDto
 import com.infer.adguardhome.data.api.DnsPolicy
@@ -78,7 +84,7 @@ internal fun ClientEditorSheet(
 ) {
     val colors = OneUiTheme.colors
     val window = LocalOneUiWindow.current
-    val horizontalHeader = window.landscape && window.widthDp >= 620
+    val horizontalHeader = window.inlineClientEditor
     val focus = LocalFocusManager.current
     val supported = state.supportsPolicy || initial.policy != null
     val sections = ClientEditorSection.entries.filter { it != ClientEditorSection.POLICY || supported }
@@ -115,17 +121,13 @@ internal fun ClientEditorSheet(
             else -> true
         }
     })
-    ModalBottomSheet(onDismissRequest = requestDismiss,
-        sheetState = sheetState,
-        sheetMaxWidth = if (window.landscape) 900.dp else BottomSheetDefaults.SheetMaxWidth,
-        dragHandle = if (window.compactHeader) null else ({ BottomSheetDefaults.DragHandle() }),
-        containerColor = colors.card, shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)) {
+    val editorContent: @Composable () -> Unit = {
         Column(Modifier.fillMaxWidth().fillMaxHeight(if (window.compactHeader) 1f else 0.94f).imePadding()
             .padding(horizontal = 16.dp, vertical = if (window.compactHeader) 4.dp else 0.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text(if (isNew) "Новый клиент" else initial.name, style = MaterialTheme.typography.headlineSmall,
+                    Text(if (isNew) "Новый клиент" else initial.name, style = if (window.compactHeader) MaterialTheme.typography.titleLarge else MaterialTheme.typography.headlineSmall,
                         color = colors.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     if (!window.compactHeader) Text(if (isNew) "Добавление клиента" else "Настройки клиента", style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
                 }
@@ -143,7 +145,8 @@ internal fun ClientEditorSheet(
             AnimatedContent(targetState = selectedSection, modifier = Modifier.weight(1f).fillMaxWidth().clipToBounds(),
                 transitionSpec = {
                     val dir = if (targetState.ordinal >= initialState.ordinal) 1 else -1
-                    (slideInHorizontally(tween(240, easing = FastOutSlowInEasing)) { (it * .22f * dir).toInt() } + fadeIn(tween(200))) togetherWith
+                    if (window.compactHeader) fadeIn(tween(120)) togetherWith fadeOut(tween(90))
+                    else (slideInHorizontally(tween(240, easing = FastOutSlowInEasing)) { (it * .22f * dir).toInt() } + fadeIn(tween(200))) togetherWith
                         (slideOutHorizontally(tween(200, easing = FastOutSlowInEasing)) { (-it * .16f * dir).toInt() } + fadeOut(tween(150)))
                 }, label = "clientEditorSection") { section ->
                 stateHolder.SaveableStateProvider(section.name) {
@@ -181,6 +184,30 @@ internal fun ClientEditorSheet(
             Spacer(Modifier.height(6.dp))
         }
     }
+    // A tall modal bottom sheet can draw its header under the status bar on a
+    // short edge-to-edge window. Use a proper inset-aware dialog there instead.
+    // The draft and selected section stay above both hosts, including on rotation.
+    if (window.compactHeader) {
+        Dialog(onDismissRequest = requestDismiss, properties = DialogProperties(
+            usePlatformDefaultWidth = false, decorFitsSystemWindows = false,
+            dismissOnClickOutside = false,
+        )) {
+            Box(Modifier.fillMaxSize().safeDrawingPadding().padding(horizontal = 8.dp, vertical = 4.dp),
+                contentAlignment = Alignment.Center) {
+                Surface(Modifier.widthIn(max = 900.dp).fillMaxWidth().fillMaxHeight(),
+                    color = colors.card, shape = RoundedCornerShape(22.dp)) {
+                    editorContent()
+                }
+            }
+        }
+    } else {
+        ModalBottomSheet(onDismissRequest = requestDismiss,
+            sheetState = sheetState,
+            sheetMaxWidth = BottomSheetDefaults.SheetMaxWidth,
+            containerColor = colors.card, shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)) {
+            editorContent()
+        }
+    }
     if (confirmDiscard) {
         OneUiBottomDialog(onDismiss = { confirmDiscard = false }, title = "Закрыть без сохранения?", subtitle = "Внесённые изменения будут потеряны. Сервер не изменится.",
             confirmText = "Закрыть", dismissText = "Продолжить", isDestructive = true, onConfirm = { confirmDiscard = false; onDismiss() })
@@ -199,9 +226,23 @@ private fun GeneralSection(draft: ClientEditDraft, onChange: (ClientEditDraft) -
     val clipboard = LocalClipboardManager.current
     var copiedHost by remember { mutableStateOf<String?>(null) }
     OneUiSectionHeader("Идентификация")
-    OneUiTextField(draft.name, { onChange(draft.copy(name = it)) }, "Имя клиента", placeholder = "Galaxy S25 Ultra")
-    OneUiTextField(draft.idsText, { onChange(draft.copy(idsText = it)) }, "Идентификаторы", placeholder = "192.168.1.14\nAA:BB:CC:11:22:33",
-        singleLine = false, minLines = 2, supportingText = "IP, CIDR, MAC или ClientID. По одному в строке.")
+    val nameField: @Composable (Modifier) -> Unit = { modifier ->
+        OneUiTextField(draft.name, { onChange(draft.copy(name = it)) }, "Имя клиента", modifier = modifier, placeholder = "Galaxy S25 Ultra")
+    }
+    val idsField: @Composable (Modifier) -> Unit = { modifier ->
+        OneUiTextField(draft.idsText, { onChange(draft.copy(idsText = it)) }, "Идентификаторы", modifier = modifier,
+            placeholder = "192.168.1.14\nAA:BB:CC:11:22:33", singleLine = false, minLines = 2,
+            supportingText = "IP, CIDR, MAC или ClientID. По одному в строке.")
+    }
+    if (LocalOneUiWindow.current.inlineClientEditor) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            nameField(Modifier.weight(1f))
+            idsField(Modifier.weight(1.3f))
+        }
+    } else {
+        nameField(Modifier)
+        idsField(Modifier)
+    }
     if (supported) {
         OneUiGroupCard(containerColor = colors.cardElevated, contentPadding = PaddingValues(12.dp)) {
             Text("Зашифрованный DNS", color = colors.textPrimary, style = MaterialTheme.typography.titleMedium)
