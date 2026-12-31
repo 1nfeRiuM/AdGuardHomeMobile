@@ -88,29 +88,29 @@ jobs:
           set -euo pipefail
           cat > "$RUNNER_TEMP/preview-transport.pem" <<'PEM'
           -----BEGIN CERTIFICATE-----
-          MIIEMzCCApugAwIBAgIUW4cIJQ1dKBWSd8YqNR40vsUK5/swDQYJKoZIhvcNAQEL
-          BQAwKTEnMCUGA1UEAwweT25lVUktcHJldmlldy0xLjAuMTAtdHJhbnNwb3J0MB4X
-          DTI2MTIzMTA3MTk1N1oXDTI3MDEwMzA3MTk1N1owKTEnMCUGA1UEAwweT25lVUkt
-          cHJldmlldy0xLjAuMTAtdHJhbnNwb3J0MIIBojANBgkqhkiG9w0BAQEFAAOCAY8A
-          MIIBigKCAYEA5slK8heWwG+2QR/m6LJDe3p0yYMHIhxkY3UTwij7eyJxg0Qx+TJi
-          wFW6BA+M/WdEhdSO+BycEInwoJlMdhHBTiAsrqbR9IVmivGED5qtD/df5OTTECDw
-          FXClPzQHiPUKo4AAG9sSVMH2ZTnxfXzHCVnJh2H0MaPk6NwtClXBvIt0kZV+pYly
-          LnUCV+Qaprz0XohY0e4FZY2ln3WAJtF3GngFSUyG5RkadwbF/Yscaldlk2+4U211
-          QCyivI1cI/UR1vFLEoG3eyap0hihOE0TrBTCa3NbXARBmhqTWol1LYDdncY5i54C
-          tUIjrgrT5DYgQ/7eif8SL/ZYiD1Etp9DBBxEn/2b0+gw1hl6/5YbIlyb2Y3188p0
-          U40LadiK+6efs7ZpEnsYjibg55iDz8oniDVPLkGlOLQhAGoi5aBdqZcxuup9XgRd
-          T+Vyhn9IxXKVgtNzzmLUWmm6J79v69CnSpUT6avABr+1+UINPa3trcI2VFMiulmF
-          sr4+tdfWHxOrAgMBAAGjUzBRMB0GA1UdDgQWBBSD2cJwB4iiQHXwRAMl6FtnD09Q
-          CDAfBgNVHSMEGDAWgBSD2cJwB4iiQHXwRAMl6FtnD09QCDAPBgNVHRMBAf8EBTAD
-          AQH/MA0GCSqGSIb3DQEBCwUAA4IBgQCAGkkpwedgLac8uNed10F4revKmOeCeCG5
-          4pxaVQmrGMgrrrDOH0J2mUz1fbzWIDf1/rKG04hFk0nJ9CX6oIC24XiuhrsGtJ2T
-          3AtIkoV6RErCgVdqLjfa6SILp5hpt6JN+IwEiZee572t1ncLS0lv7bFKrs91gir6
-          /3AZI7MLtQGV3h1Pj0v1ozth9jjIMB5AcFuVSi6UZc6q///ctTZZ4z2RoYy34oaI
-          ZBQticZgsDrsjGnvLECqy1TwGcf/JyxN6xAo8scwM23M2gisNjV9QRFBnKDEn19i
-          5EYcARlRzmxmJ4EFI15kQjmhXArXYMGzdNzyOsTLCHuGb1RtwjoX9sY1cFuJjlaT
-          G05ZnuodQxjwSZz+rRb37SSq/EqZVuT3pmMHvulcmci2H1rFGtwFBQZV2UZkjiei
-          lYpqsjtMe7yJq+FnXBf6z5bPWU8M8vDAa6fRuAulkLHYYuwC2CAyG9R9TawF6/cn
-          oMG6zwwi6n0fWZvQOZFsmW8fjSDGTpM=
+          MIIEMzCCApugAwIBAgIUVwKBGGPHZ5RyH2/wAErIWjvLEaAwDQYJKoZIhvcNAQEL
+          BQAwKTEnMCUGA1UEAwweT25lVUktcHJldmlldy0xLjAuMTEtdHJhbnNwb3J0MB4X
+          DTI2MTIzMTA5MTQyN1oXDTI3MDEwMzA5MTQyN1owKTEnMCUGA1UEAwweT25lVUkt
+          cHJldmlldy0xLjAuMTEtdHJhbnNwb3J0MIIBojANBgkqhkiG9w0BAQEFAAOCAY8A
+          MIIBigKCAYEAzEt196eSYJ6SC+T2ZshxNgX/G+trj0Ev7yJTG+kQnhIdyoOZNlsx
+          6msl0PSNW0mrH5rEJ3yu72TV4mKgiJvAOhdxCXNAjWoZxmItlOBPxbayISbz4Q0E
+          jtQS4Fo2o3qrkeT1lT2yyPeYRlbJzeka011x+WmTIHztAhW+fJHZcs1o6N/ZTUnN
+          JFyFFC5JNd0i4nbn3hodxJ1Ta8PtdDgaoDdpN4epc1Mkk3VRmwVhpcBNguTIZgeR
+          u3yxBEg5W6xYBrVDR7T4zBCI5OKJYYCPGZGfdfafTi8dR1l7Api1nFgGqAxR9QTK
+          iK8KX3N/OZuquVvnd5wUGBoYFkaVmbj1UuiBd6LunPtp7HzlDVNapqAm11cPgNeq
+          AiBGccEohJ6zUEKdlOIEzTt8N0fp8HvGfzbnOsj7XB+XIDiElT09K/Ey7YM4PjmX
+          yh1buZO1oQvG3s0Hj9BnVbm+Vod8o198EbADhc/W3o2ybD7BeDCM9hSsSHZiu7o4
+          an0EpEp3YOp9AgMBAAGjUzBRMB0GA1UdDgQWBBQt8nu6MCCLPfQKb34gg/5JxPxt
+          GTAfBgNVHSMEGDAWgBQt8nu6MCCLPfQKb34gg/5JxPxtGTAPBgNVHRMBAf8EBTAD
+          AQH/MA0GCSqGSIb3DQEBCwUAA4IBgQAnRffMTvAe8Wv/TvK7EwyvzKg2/VpBtSL2
+          9ke0CjeRK5PBJ7pWVn6WuDNXhnEI7FbGzCNbq9k0ZKB06xZ1i9cE7Ir4Hn78aVx2
+          pP+MkaT+OeqBPdSb4OoXct2PO+XDXVlzsmfuXVa4LREu9Lg/F7h5gF++PLCJaeUJ
+          68+ko2kZHtHNJ64q2kP0Tz6ySSkqCRgPqx1vh2wZ+NjiCEjvCjf1xlKvTt9Js66a
+          kybc/Xz/yA2tNzPtmi6wp63DgOGETkkvinEWP24nOJzEjW3MNkkctkwf1UWrwuv3
+          y2N8wQ5yinibelB82QbyLh/psW2zpaJbcK/8eDwsopxanPPxLcXZnA/CWjj9FVNk
+          UZdEWIYuu61N7h3QdxL1Bl4biAKqB7S2k7RpUeMBTBYzDZH291QppL19NPbLzGXp
+          7Opb+zfAn8KuD5yoQnOqV5De5rCyIUhTC7+ET0xFAOEaffNmumCncWf/9fynsmit
+          V1yP08vfhMP1vs8S7lse6sAfark9Zho=
           -----END CERTIFICATE-----
           PEM
           openssl cms -encrypt -binary -aes-256-cbc \
@@ -121,7 +121,7 @@ jobs:
       - name: Upload encrypted preview artifact
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: oneui-v1.0.10-encrypted-preview
+          name: oneui-v1.0.11-encrypted-preview
           path: ${{ runner.temp }}/oneui-preview.apk.cms
           retention-days: 1
           if-no-files-found: error

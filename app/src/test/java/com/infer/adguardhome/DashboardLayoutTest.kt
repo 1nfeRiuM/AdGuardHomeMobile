@@ -4,6 +4,7 @@ import com.infer.adguardhome.data.api.StatsDto
 import com.infer.adguardhome.ui.dashboard.ActivityCategory
 import com.infer.adguardhome.ui.dashboard.TOP_PREVIEW_SIZE
 import com.infer.adguardhome.ui.dashboard.activityPreviewSlots
+import com.infer.adguardhome.ui.dashboard.activityTabDirection
 import com.infer.adguardhome.ui.dashboard.dnsPeriodLabel
 import com.infer.adguardhome.ui.oneui.chartBucketLabel
 import com.infer.adguardhome.ui.oneui.chartPointIndex
@@ -51,4 +52,12 @@ class DashboardLayoutTest {
         assertEquals("За 18 ч", dnsPeriodLabel(18, "hours"))
         assertEquals("За выбранный период", dnsPeriodLabel(0, "hours"))
     }
+    @Test
+    fun `activity transition direction follows the selected pill including rapid nonadjacent switches`() {
+        assertEquals(1, activityTabDirection(ActivityCategory.REQUESTS, ActivityCategory.UPSTREAMS))
+        assertEquals(-1, activityTabDirection(ActivityCategory.UPSTREAMS, ActivityCategory.REQUESTS))
+        assertEquals(1, activityTabDirection(ActivityCategory.BLOCKED, ActivityCategory.CLIENTS))
+        assertEquals(-1, activityTabDirection(ActivityCategory.CLIENTS, ActivityCategory.BLOCKED))
+    }
+
 }

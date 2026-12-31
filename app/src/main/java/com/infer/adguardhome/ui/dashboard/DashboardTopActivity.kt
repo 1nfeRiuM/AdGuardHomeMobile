@@ -1,7 +1,13 @@
 package com.infer.adguardhome.ui.dashboard
 
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.foundation.background
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -14,8 +20,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
@@ -36,19 +40,18 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.infer.adguardhome.data.api.StatsDto
 import com.infer.adguardhome.ui.oneui.OneUiDivider
 import com.infer.adguardhome.ui.oneui.OneUiGroupCard
 import com.infer.adguardhome.ui.oneui.OneUiHorizontalBarItem
 import com.infer.adguardhome.ui.oneui.OneUiSectionHeader
+import com.infer.adguardhome.ui.oneui.OneUiSegmentedControl
 import com.infer.adguardhome.ui.oneui.OneUiTheme
 import com.infer.adguardhome.ui.oneui.formatCompactCount
 
@@ -107,7 +110,6 @@ internal fun DashboardTopActivity(
     var showAll by remember(serverKey) { mutableStateOf(false) }
     val category = ActivityCategory.entries[tabIndex.coerceIn(0, ActivityCategory.entries.lastIndex)]
     val rows = remember(stats, category) { category.rows(stats) }
-    val slots = activityPreviewSlots(rows)
     val maxVal = (rows.maxOfOrNull { it.second } ?: 0L).coerceAtLeast(1L)
     val barColor = category.tint()
     // The row height grows with the system font scale without changing on tab selection.
@@ -116,59 +118,44 @@ internal fun DashboardTopActivity(
         maxOf(48.dp, maxOf(typography.bodyMedium.lineHeight.toDp(), typography.labelLarge.lineHeight.toDp()) + 26.dp)
     }
 
+    val footerHeight = with(LocalDensity.current) { maxOf(48.dp, typography.labelLarge.lineHeight.toDp() + 24.dp) }
     OneUiSectionHeader("Топ активности")
     OneUiGroupCard(contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp)) {
-        ActivityTabs(tabIndex) { tabIndex = it }
+        // Use the exact same sliding, draggable capsule as the Filters screen.
+        OneUiSegmentedControl(
+            options = ActivityCategory.entries.map { it.tabLabel },
+            selectedIndex = tabIndex,
+            onSelect = { next ->
+                showAll = false
+                tabIndex = next
+            },
+        )
         Spacer(Modifier.height(6.dp))
-        Box(Modifier.fillMaxWidth().height(rowHeight * TOP_PREVIEW_SIZE)) {
-            if (rows.isEmpty()) {
-                Column(Modifier.align(Alignment.Center).padding(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text("Пока нет данных", style = typography.titleMedium, color = colors.textPrimary)
-                    Text("Статистика появится после DNS-запросов", style = typography.bodySmall, color = colors.textSecondary,
-                        textAlign = TextAlign.Center)
-                }
-            } else {
-                Column(Modifier.fillMaxWidth()) {
-                    slots.forEachIndexed { index, row ->
-                        if (row == null) {
-                            // Keep the common card height, without rendering fake activity.
-                            Spacer(Modifier.height(rowHeight))
-                        } else {
-                            val (name, count) = row
-                            Box(Modifier.fillMaxWidth().height(rowHeight), contentAlignment = Alignment.Center) {
-                                OneUiHorizontalBarItem(
-                                    label = name,
-                                    valueText = formatCompactCount(count),
-                                    fraction = count.coerceAtLeast(0L).toFloat() / maxVal.toFloat(),
-                                    barColor = barColor,
-                                    onClick = if (category != ActivityCategory.UPSTREAMS) ({ onOpenQueryLogWithSearch(name) }) else null,
-                                )
-                                if (index < rows.lastIndex && index < TOP_PREVIEW_SIZE - 1) {
-                                    HorizontalDivider(Modifier.align(Alignment.BottomCenter).padding(horizontal = 8.dp), thickness = 0.7.dp, color = colors.divider)
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        }
-        OneUiDivider(startIndent = 8.dp, endIndent = 8.dp)
-        // Fixed-height footer. For longer lists, a sheet provides every entry without moving the overview.
-        Row(
-            Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(horizontal = 6.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween,
-        ) {
-            Text(
-                text = if (rows.size > TOP_PREVIEW_SIZE) "${TOP_PREVIEW_SIZE} из ${rows.size}" else "Записей: ${rows.size}",
-                style = typography.labelMedium, color = colors.textSecondary, modifier = Modifier.weight(1f),
+        // Both entering and leaving panels occupy identical dimensions, so even rapid
+        // scrubbing between 100 domains and 3 resolvers cannot move the parent list.
+        AnimatedContent(
+            targetState = category,
+            modifier = Modifier.fillMaxWidth().clipToBounds(),
+            transitionSpec = {
+                val dir = activityTabDirection(initialState, targetState)
+                (slideInHorizontally(tween(240, easing = FastOutSlowInEasing)) { (it * 0.22f * dir).toInt() } +
+                    fadeIn(tween(200))) togetherWith
+                    (slideOutHorizontally(tween(200, easing = FastOutSlowInEasing)) { (-it * 0.16f * dir).toInt() } +
+                        fadeOut(tween(150)))
+            },
+            label = "topActivityPanelTransition",
+        ) { displayed ->
+            val displayedRows = remember(stats, displayed) { displayed.rows(stats) }
+            ActivityPreviewPanel(
+                category = displayed,
+                rows = displayedRows,
+                rowHeight = rowHeight,
+                footerHeight = footerHeight,
+                // Outgoing content can stay visible briefly but must never trigger navigation.
+                isCurrent = displayed == category,
+                onOpenQueryLogWithSearch = onOpenQueryLogWithSearch,
+                onShowAll = { showAll = true },
             )
-            if (rows.size > TOP_PREVIEW_SIZE) {
-                TextButton(onClick = { showAll = true }) {
-                    Text("Все записи", style = typography.labelLarge, color = colors.accent)
-                    Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, contentDescription = null, tint = colors.accent)
-                }
-            }
         }
     }
 
@@ -192,30 +179,69 @@ internal fun DashboardTopActivity(
     }
 }
 
+internal fun activityTabDirection(initial: ActivityCategory, target: ActivityCategory): Int =
+    if (target.ordinal >= initial.ordinal) 1 else -1
+
 @Composable
-private fun ActivityTabs(selectedIndex: Int, onSelect: (Int) -> Unit) {
+private fun ActivityPreviewPanel(
+    category: ActivityCategory,
+    rows: List<Pair<String, Long>>,
+    rowHeight: Dp,
+    footerHeight: Dp,
+    isCurrent: Boolean,
+    onOpenQueryLogWithSearch: (String) -> Unit,
+    onShowAll: () -> Unit,
+) {
     val colors = OneUiTheme.colors
-    val shape = RoundedCornerShape(18.dp)
-    val tabLineHeight = MaterialTheme.typography.labelMedium.lineHeight
-    val tabHeight = with(LocalDensity.current) { maxOf(48.dp, tabLineHeight.toDp() * 2 + 8.dp) }
-    Row(
-        Modifier.fillMaxWidth().clip(shape).background(colors.cardElevated).padding(3.dp).selectableGroup(),
-        horizontalArrangement = Arrangement.spacedBy(3.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        ActivityCategory.entries.forEachIndexed { index, tab ->
-            val selected = index == selectedIndex
-            val background by animateColorAsState(if (selected) colors.card else Color.Transparent, label = "activityTab_$index")
-            val textColor by animateColorAsState(if (selected) tab.tint() else colors.textSecondary, label = "activityTabText_$index")
-            Box(
-                Modifier.weight(1f).height(tabHeight).clip(RoundedCornerShape(15.dp)).background(background)
-                    .selectable(selected = selected, role = Role.Tab, onClick = { onSelect(index) })
-                    .padding(horizontal = 2.dp, vertical = 4.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(tab.tabLabel, style = MaterialTheme.typography.labelMedium, maxLines = 2,
-                    overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center,
-                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium, color = textColor)
+    val typography = MaterialTheme.typography
+    val slots = activityPreviewSlots(rows)
+    val maxVal = (rows.maxOfOrNull { it.second } ?: 0L).coerceAtLeast(1L)
+    val barColor = category.tint()
+    Column(Modifier.fillMaxWidth()) {
+        Box(Modifier.fillMaxWidth().height(rowHeight * TOP_PREVIEW_SIZE)) {
+            if (rows.isEmpty()) {
+                Column(Modifier.align(Alignment.Center).padding(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text("Пока нет данных", style = typography.titleMedium, color = colors.textPrimary)
+                    Text("Статистика появится после DNS-запросов", style = typography.bodySmall, color = colors.textSecondary,
+                        textAlign = TextAlign.Center)
+                }
+            } else {
+                Column(Modifier.fillMaxWidth()) {
+                    slots.forEachIndexed { index, row ->
+                        if (row == null) {
+                            Spacer(Modifier.height(rowHeight))
+                        } else {
+                            val (name, count) = row
+                            Box(Modifier.fillMaxWidth().height(rowHeight), contentAlignment = Alignment.Center) {
+                                OneUiHorizontalBarItem(
+                                    label = name,
+                                    valueText = formatCompactCount(count),
+                                    fraction = count.coerceAtLeast(0L).toFloat() / maxVal.toFloat(),
+                                    barColor = barColor,
+                                    onClick = if (isCurrent && category != ActivityCategory.UPSTREAMS) ({ onOpenQueryLogWithSearch(name) }) else null,
+                                )
+                                if (index < rows.lastIndex && index < TOP_PREVIEW_SIZE - 1) {
+                                    HorizontalDivider(Modifier.align(Alignment.BottomCenter).padding(horizontal = 8.dp), thickness = 0.7.dp, color = colors.divider)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        OneUiDivider(startIndent = 8.dp, endIndent = 8.dp)
+        Row(
+            Modifier.fillMaxWidth().height(footerHeight).padding(horizontal = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Text(text = if (rows.size > TOP_PREVIEW_SIZE) "$TOP_PREVIEW_SIZE из ${rows.size}" else "Записей: ${rows.size}",
+                style = typography.labelMedium, color = colors.textSecondary, modifier = Modifier.weight(1f))
+            if (rows.size > TOP_PREVIEW_SIZE) {
+                TextButton(onClick = onShowAll, enabled = isCurrent) {
+                    Text("Все записи", style = typography.labelLarge, color = colors.accent)
+                    Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, contentDescription = null, tint = colors.accent)
+                }
             }
         }
     }
