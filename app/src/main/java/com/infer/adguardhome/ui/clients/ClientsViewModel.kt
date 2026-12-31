@@ -121,9 +121,17 @@ class ClientsViewModel @Inject constructor(
             if (generation != _uiState.value.generation) return@launch
             val result = repository.setClientSniProxy(request)
             if (generation != _uiState.value.generation) return@launch
-            _uiState.update { it.copy(saving = false, message = if (result.isSuccess)
-                if (request.enabled) "SNI-прокси включён: ${request.name}" else "Обычные DNS-правила восстановлены: ${request.name}"
-                else "Не удалось изменить SNI-прокси. Проверьте адрес и сервер.") }
+            _uiState.update { current ->
+                // Wait for the acknowledged API result before reflecting the state.
+                // Do not insert a success banner (it shifts the scrolling list).
+                current.copy(
+                    saving = false,
+                    persistentClients = if (result.isSuccess) current.persistentClients.map {
+                        it.withConfirmedProxy(request)
+                    } else current.persistentClients,
+                    message = if (result.isSuccess) null else "Не удалось изменить SNI-прокси. Проверьте адрес и сервер.",
+                )
+            }
             refresh()
         }
     }

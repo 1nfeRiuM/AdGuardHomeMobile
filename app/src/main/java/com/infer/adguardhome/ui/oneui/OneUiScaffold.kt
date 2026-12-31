@@ -72,13 +72,15 @@ fun OneUiCollapsingScaffold(
     onRefresh: (() -> Unit)? = null,
     bottomPadding: Dp = 104.dp,
     floatingActionButton: (@Composable () -> Unit)? = null,
+    fixedHeader: Boolean = false,
     animatedTabKey: Int? = null,
     tabContent: (LazyListScope.(Int) -> Unit)? = null,
     content: LazyListScope.() -> Unit = {},
 ) {
     val colors = OneUiTheme.colors
     val window = LocalOneUiWindow.current
-    val compact = window.compactHeader
+    val compact = fixedHeader || window.compactHeader
+    val inlineSubtitle = fixedHeader && !subtitle.isNullOrBlank()
     val effectiveBottom = if (window.sideNavigation) minOf(bottomPadding, 22.dp) else bottomPadding
 
     fun collapseProgress(): Float = if (listState.firstVisibleItemIndex > 0) {
@@ -99,7 +101,7 @@ fun OneUiCollapsingScaffold(
                     .fillMaxWidth()
                     .background(colors.background)
                     .windowInsetsPadding(WindowInsets.statusBars)
-                    .height(if (compact) 48.dp else 54.dp)
+                    .height(if (inlineSubtitle) { if (window.compactHeight) 54.dp else 62.dp } else if (compact) 48.dp else 54.dp)
                     .padding(horizontal = 8.dp),
             ) {
                 Row(
@@ -118,18 +120,25 @@ fun OneUiCollapsingScaffold(
                         Spacer(Modifier.width(12.dp))
                     }
 
-                    Text(
-                        text = title,
-                        style = MaterialTheme.typography.titleLarge,
-                        color = colors.textPrimary,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier
-                            .weight(1f)
-                            .graphicsLayer {
+                    if (inlineSubtitle) {
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.Center) {
+                            Text(title, style = MaterialTheme.typography.titleLarge, color = colors.textPrimary,
+                                maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(subtitle.orEmpty(), style = MaterialTheme.typography.bodySmall, color = colors.textSecondary,
+                                maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                    } else {
+                        Text(
+                            text = title,
+                            style = MaterialTheme.typography.titleLarge,
+                            color = colors.textPrimary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f).graphicsLayer {
                                 alpha = if (compact) 1f else ((collapseProgress() - 0.55f) / 0.45f).coerceIn(0f, 1f)
                             },
-                    )
+                        )
+                    }
 
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
@@ -166,13 +175,13 @@ fun OneUiCollapsingScaffold(
                     // One UI Expandable Viewing Area (item 0)
                     item(key = "__oneui_expanded_header__", contentType = "header") {
                         if (compact) {
-                            if (!subtitle.isNullOrBlank() || headerBadge != null) {
+                            if ((!inlineSubtitle && !subtitle.isNullOrBlank()) || headerBadge != null) {
                                 Row(
                                     modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 6.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                                 ) {
-                                    if (!subtitle.isNullOrBlank()) {
+                                    if (!inlineSubtitle && !subtitle.isNullOrBlank()) {
                                         Text(subtitle, style = MaterialTheme.typography.bodySmall, color = colors.textSecondary,
                                             modifier = Modifier.weight(1f), maxLines = 2, overflow = TextOverflow.Ellipsis)
                                     } else Spacer(Modifier.weight(1f))

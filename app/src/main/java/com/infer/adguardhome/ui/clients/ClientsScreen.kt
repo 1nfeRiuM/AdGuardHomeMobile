@@ -49,6 +49,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -87,6 +89,7 @@ fun ClientsScreen(viewModel: ClientsViewModel = hiltViewModel()) {
 
     OneUiCollapsingScaffold(
         title = "Клиенты",
+        fixedHeader = true,
         subtitle = "${state.persistentClients.size} постоянных  •  ${state.autoClients.size} обнаружено",
         isRefreshing = state.isRefreshing,
         onRefresh = { viewModel.refresh() },
@@ -152,8 +155,9 @@ fun ClientsScreen(viewModel: ClientsViewModel = hiltViewModel()) {
             }
         } else {
             if (showPersistent && persistent.isNotEmpty()) {
-                item(key = "persistent_header") { OneUiSectionHeader("Постоянные (${persistent.size})", actionLabel = if (canEdit) "Добавить" else null,
-                    onActionClick = if (canEdit) ({ editing = EditRequest(ClientDto(), null) }) else null) }
+                item(key = "persistent_header") {
+                    OneUiSectionHeader("Постоянные (${persistent.size})")
+                }
                 oneUiGroupedItems(items = persistent, key = { _, c -> "p_${c.name}" }, contentType = "persistent_client", dividerStartIndent = 64.dp) { _, client ->
                     PersistentClientRow(client, now, state.dotServer, state.supportsPolicy || client.policy != null, state.supportsSniProxy, canEdit,
                         onToggleProxy = {
@@ -218,39 +222,47 @@ private fun PersistentClientRow(
         ClientPolicyState.CONFIGURED -> colors.adGuardGreen
         ClientPolicyState.NONE -> colors.textSecondary
     }
-    val inlineProxy = LocalOneUiWindow.current.inlineFilters
     val proxyAvailable = supportsSniProxy && client.ids.any(clientLabel::matches)
     val proxyEnabled = client.policy?.sniProxy?.enabled == true
+    val policy = client.policy
+    val hasCustomSettings = !client.useGlobalSettings || !client.useGlobalBlockedServices
+    val hasBadges = statusText != null || hasCustomSettings || (policy?.rate ?: 0) > 0 ||
+        ((policy?.daily ?: 0) > 0 && client.usage != null)
     val hosts = dotHosts(client.ids, dotServer)
     val idsLabel = client.ids.firstOrNull().orEmpty() + if (client.ids.size > 1) "  +${client.ids.size - 1}" else ""
     val iconColor = if (status == ClientPolicyState.DISABLED || status == ClientPolicyState.EXPIRED) statusColor
         else if (client.useGlobalSettings) colors.accent else colors.purple
-    Row(Modifier.fillMaxWidth().clickable(enabled = canEdit) { onEdit(ClientEditorSection.GENERAL) }.padding(start = 16.dp, end = 6.dp, top = 12.dp, bottom = 12.dp),
+    Row(Modifier.fillMaxWidth().clickable(enabled = canEdit) { onEdit(ClientEditorSection.GENERAL) }.padding(start = 14.dp, end = 2.dp, top = 9.dp, bottom = 9.dp),
         verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(42.dp).clip(RoundedCornerShape(14.dp)).background(iconColor.copy(alpha = 0.13f)),
-            contentAlignment = Alignment.Center) { Icon(clientIconForTags(client.tags), null, tint = iconColor, modifier = Modifier.size(23.dp)) }
+        Box(Modifier.size(40.dp).clip(RoundedCornerShape(13.dp)).background(iconColor.copy(alpha = 0.13f)),
+            contentAlignment = Alignment.Center) { Icon(clientIconForTags(client.tags), null, tint = iconColor, modifier = Modifier.size(22.dp)) }
         Spacer(Modifier.width(10.dp))
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
             Text(client.name, style = MaterialTheme.typography.titleMedium, color = colors.textPrimary, maxLines = 2, overflow = TextOverflow.Ellipsis)
             Text(idsLabel.ifBlank { "Нет идентификаторов" }, style = MaterialTheme.typography.bodySmall, color = colors.textSecondary,
                 maxLines = 1, overflow = TextOverflow.Ellipsis)
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            if (hasBadges) FlowRow(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 statusText?.let { ClientBadge(it, statusColor) }
-                if (!client.useGlobalSettings || !client.useGlobalBlockedServices) ClientBadge("Свои настройки", colors.purple)
+                if (hasCustomSettings) ClientBadge("Свои настройки", colors.purple)
                 client.policy?.let { p ->
                     if (p.rate > 0) ClientBadge("${p.rate} запр/с", colors.accent)
                     if (p.daily > 0 && client.usage != null) ClientBadge("${formatCompactCount(client.usage.today)}/${formatCompactCount(p.daily)} · сутки", statusColor)
                 }
             }
-            if (proxyAvailable && !inlineProxy) {
-                OneUiFilterChip(if (proxyEnabled) "SNI-прокси: вкл." else "SNI-прокси: выкл.", proxyEnabled,
-                    onToggleProxy, enabled = canEdit, horizontalPadding = 12.dp)
-            }
         }
-        if (proxyAvailable && inlineProxy) {
+        if (proxyAvailable) {
             Spacer(Modifier.width(6.dp))
-            OneUiFilterChip(if (proxyEnabled) "SNI-прокси: вкл." else "SNI-прокси: выкл.", proxyEnabled,
-                onToggleProxy, enabled = canEdit, horizontalPadding = 12.dp)
+            // The switch state is server-reported, not an online indicator. Label
+            // and switch form a compact, independent control next to edit actions.
+            Column(Modifier.width(70.dp), horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text("SNI-прокси", style = MaterialTheme.typography.labelSmall,
+                    color = if (proxyEnabled) colors.accent else colors.textSecondary,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis)
+                OneUiSwitch(checked = proxyEnabled, onCheckedChange = { onToggleProxy() },
+                    enabled = canEdit, activeColor = colors.accent,
+                    modifier = Modifier.semantics { contentDescription = "SNI-прокси клиента ${client.name}" })
+            }
         }
         Box {
             IconButton(onClick = { expanded = true }) { Icon(Icons.Rounded.MoreVert, "Действия: ${client.name}", tint = colors.textSecondary) }

@@ -2,6 +2,8 @@ package com.infer.adguardhome.ui.clients
 
 import com.infer.adguardhome.data.api.AutoClientDto
 import com.infer.adguardhome.data.api.ClientDto
+import com.infer.adguardhome.data.api.ClientSniProxyDto
+import com.infer.adguardhome.data.api.ClientSniProxyRequestDto
 import com.infer.adguardhome.data.api.DnsPolicy
 import com.infer.adguardhome.data.api.SafeSearchConfigDto
 import java.time.OffsetDateTime
@@ -107,4 +109,16 @@ internal data class ClientEditDraft(
             policy = if (supported) parsedPolicy else initial.policy,
         )
     }
+}
+
+/** Reflect a successful partial server response without touching other policy data. */
+internal fun ClientDto.withConfirmedProxy(request: ClientSniProxyRequestDto): ClientDto {
+    if (name != request.name) return this
+    val existingPolicy = policy ?: DnsPolicy()
+    val config = existingPolicy.sniProxy ?: ClientSniProxyDto()
+    return copy(policy = existingPolicy.copy(sniProxy = config.copy(
+        enabled = request.enabled,
+        ipv4 = request.ipv4 ?: config.ipv4,
+        ipv6 = request.ipv6 ?: config.ipv6,
+    )))
 }
