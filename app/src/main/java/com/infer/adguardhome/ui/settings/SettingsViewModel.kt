@@ -193,6 +193,8 @@ class SettingsViewModel @Inject constructor(
     fun setBiometricLock(enabled: Boolean) = viewModelScope.launch { appPreferences.setBiometricLock(enabled) }
     fun setAutoCheckUpdates(enabled: Boolean) = viewModelScope.launch { appPreferences.setAutoCheckUpdates(enabled) }
 
+    fun setBetaUpdates(enabled: Boolean) = viewModelScope.launch { appPreferences.setBetaUpdates(enabled) }
+
     // ---- General Server Settings ----
     fun setSafeBrowsing(enabled: Boolean) = viewModelScope.launch {
         repository.setSafeBrowsing(enabled)

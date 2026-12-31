@@ -22,6 +22,7 @@ data class AppSettings(
     val biometricLock: Boolean = false,
     val queryLogLimit: Int = 50,
     val autoCheckUpdates: Boolean = true,
+    val betaUpdates: Boolean = false,
     val lastRewriteTarget: String = "",
     val recentRewriteTargets: List<String> = emptyList(),
 )
@@ -37,6 +38,7 @@ class AppPreferences @Inject constructor(
         val BIOMETRIC_LOCK = booleanPreferencesKey("biometric_lock")
         val QUERY_LOG_LIMIT = intPreferencesKey("query_log_limit")
         val AUTO_CHECK_UPDATES = booleanPreferencesKey("auto_check_updates")
+        val BETA_UPDATES = booleanPreferencesKey("beta_updates")
         val LAST_REWRITE_TARGET = stringPreferencesKey("last_rewrite_target")
         val RECENT_REWRITE_TARGETS = stringPreferencesKey("recent_rewrite_targets")
     }
@@ -54,6 +56,7 @@ class AppPreferences @Inject constructor(
             biometricLock = prefs[Keys.BIOMETRIC_LOCK] ?: false,
             queryLogLimit = prefs[Keys.QUERY_LOG_LIMIT] ?: 50,
             autoCheckUpdates = prefs[Keys.AUTO_CHECK_UPDATES] ?: true,
+            betaUpdates = prefs[Keys.BETA_UPDATES] ?: false,
             lastRewriteTarget = prefs[Keys.LAST_REWRITE_TARGET].orEmpty(),
             recentRewriteTargets = recent,
         )
@@ -61,6 +64,10 @@ class AppPreferences @Inject constructor(
 
     suspend fun setAutoCheckUpdates(enabled: Boolean) {
         context.dataStore.edit { it[Keys.AUTO_CHECK_UPDATES] = enabled }
+    }
+
+    suspend fun setBetaUpdates(enabled: Boolean) {
+        context.dataStore.edit { it[Keys.BETA_UPDATES] = enabled }
     }
 
     suspend fun rememberRewriteTarget(target: String) {
