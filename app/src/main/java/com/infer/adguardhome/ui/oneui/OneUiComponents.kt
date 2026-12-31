@@ -26,6 +26,11 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
@@ -891,19 +896,22 @@ fun OneUiBottomDialog(
     content: (@Composable ColumnScope.() -> Unit)? = null,
 ) {
     val colors = OneUiTheme.colors
+    val compact = LocalOneUiWindow.current.compactHeader
     Dialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false),
     ) {
-        Box(
+        BoxWithConstraints(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 14.dp)
-                .navigationBarsPadding(),
-            contentAlignment = Alignment.BottomCenter,
+                .padding(horizontal = 14.dp, vertical = if (compact) 6.dp else 14.dp)
+                .navigationBarsPadding()
+                .imePadding(),
+            contentAlignment = if (compact) Alignment.Center else Alignment.BottomCenter,
         ) {
             Surface(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.widthIn(max = if (compact) 560.dp else maxWidth).fillMaxWidth()
+                    .heightIn(max = maxHeight),
                 shape = RoundedCornerShape(28.dp),
                 color = colors.card,
                 border = BorderStroke(0.5.dp, colors.border),
@@ -911,26 +919,30 @@ fun OneUiBottomDialog(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 22.dp, vertical = 22.dp),
+                        .padding(horizontal = 22.dp, vertical = if (compact) 12.dp else 22.dp),
                 ) {
-                    Text(
-                        text = title,
-                        style = MaterialTheme.typography.titleLarge,
-                        color = colors.textPrimary,
-                    )
-                    if (!subtitle.isNullOrBlank()) {
-                        Spacer(Modifier.height(6.dp))
+                    Column(
+                        Modifier.weight(1f, fill = false).fillMaxWidth().verticalScroll(rememberScrollState()),
+                    ) {
                         Text(
-                            text = subtitle,
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = colors.textSecondary,
+                            text = title,
+                            style = MaterialTheme.typography.titleLarge,
+                            color = colors.textPrimary,
                         )
+                        if (!subtitle.isNullOrBlank()) {
+                            Spacer(Modifier.height(6.dp))
+                            Text(
+                                text = subtitle,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = colors.textSecondary,
+                            )
+                        }
+                        if (content != null) {
+                            Spacer(Modifier.height(16.dp))
+                            content()
+                        }
                     }
-                    if (content != null) {
-                        Spacer(Modifier.height(16.dp))
-                        content()
-                    }
-                    Spacer(Modifier.height(22.dp))
+                    Spacer(Modifier.height(if (compact) 10.dp else 22.dp))
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(12.dp),

@@ -68,6 +68,7 @@ fun DashboardScreen(
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val updateState by updateViewModel.state.collectAsStateWithLifecycle()
     val colors = OneUiTheme.colors
+    val window = LocalOneUiWindow.current
     val context = LocalContext.current
 
     LaunchedEffect(Unit) {
@@ -120,6 +121,8 @@ fun DashboardScreen(
                 )
                 Text(
                     text = serverName,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    modifier = if (window.compactHeader) Modifier.weight(1f, fill = false) else Modifier,
                     style = MaterialTheme.typography.labelLarge,
                     color = colors.textPrimary,
                 )
@@ -228,7 +231,7 @@ fun DashboardScreen(
             }
 
             // Master Protection Hero Card
-            item(key = "protection") {
+            val protectionCard: @Composable () -> Unit = {
                 val isProtected = status.protectionEnabled
                 val targetAccent = when {
                     isProtected -> colors.adGuardGreen
@@ -315,7 +318,7 @@ fun DashboardScreen(
             }
 
             // Compact DNS summary: display counts once, with the ratio and period as context.
-            item(key = "dns_summary") {
+            val summaryCard: @Composable () -> Unit = {
                 val total = stats.numDnsQueries
                 val blocked = stats.numBlockedFiltering
                 val blockedPct = if (total > 0) (blocked * 100.0 / total) else 0.0
@@ -358,6 +361,20 @@ fun DashboardScreen(
                 }
             }
 
+
+            if (window.twoColumnDashboard) {
+                item(key = "landscape_overview") {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalAlignment = Alignment.Top) {
+                        Column(Modifier.weight(1f)) { protectionCard() }
+                        Column(Modifier.weight(1f)) { summaryCard() }
+                    }
+                }
+            } else {
+                item(key = "protection") { protectionCard() }
+                item(key = "dns_summary") { summaryCard() }
+            }
+
             // Interactive Time-Series Chart
             item(key = "dns_chart") {
                 OneUiSectionHeader("Динамика запросов")
@@ -367,7 +384,7 @@ fun DashboardScreen(
                             ChartSeries("Запросы", stats.dnsQueries, colors.accent),
                             ChartSeries("Блокировки", stats.blockedFiltering, colors.danger),
                         ),
-                        height = 136.dp,
+                        height = if (window.landscape) 124.dp else 136.dp,
                         unitLabel = if (stats.timeUnits == "days") "д" else "ч",
                         seriesKey = serverKey,
                     )
@@ -375,7 +392,7 @@ fun DashboardScreen(
             }
 
             // Quick Protection Modules
-            item(key = "protection_modules") {
+            val modulesCard: @Composable () -> Unit = {
                 OneUiSectionHeader("Модули защиты")
                 OneUiGroupCard {
                     OneUiSwitchRow(
@@ -419,8 +436,20 @@ fun DashboardScreen(
                 }
             }
 
-            item(key = "top_activity") {
+            val topActivity: @Composable () -> Unit = {
                 DashboardTopActivity(stats = stats, serverKey = serverKey, onOpenQueryLogWithSearch = onOpenQueryLogWithSearch)
+            }
+            if (window.landscape && window.widthDp >= 900) {
+                item(key = "landscape_detail") {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalAlignment = Alignment.Top) {
+                        Column(Modifier.weight(1f)) { modulesCard() }
+                        Column(Modifier.weight(1f)) { topActivity() }
+                    }
+                }
+            } else {
+                item(key = "protection_modules") { modulesCard() }
+                item(key = "top_activity") { topActivity() }
             }
         }
     }

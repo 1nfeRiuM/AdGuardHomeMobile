@@ -30,6 +30,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.Dns
+import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -76,6 +77,8 @@ internal fun ClientEditorSheet(
     onSave: (ClientDto) -> Unit,
 ) {
     val colors = OneUiTheme.colors
+    val window = LocalOneUiWindow.current
+    val horizontalHeader = window.landscape && window.widthDp >= 620
     val focus = LocalFocusManager.current
     val supported = state.supportsPolicy || initial.policy != null
     val sections = ClientEditorSection.entries.filter { it != ClientEditorSection.POLICY || supported }
@@ -114,20 +117,28 @@ internal fun ClientEditorSheet(
     })
     ModalBottomSheet(onDismissRequest = requestDismiss,
         sheetState = sheetState,
+        sheetMaxWidth = if (window.landscape) 900.dp else BottomSheetDefaults.SheetMaxWidth,
+        dragHandle = if (window.compactHeader) null else ({ BottomSheetDefaults.DragHandle() }),
         containerColor = colors.card, shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)) {
-        Column(Modifier.fillMaxWidth().fillMaxHeight(0.94f).imePadding().padding(horizontal = 16.dp),
+        Column(Modifier.fillMaxWidth().fillMaxHeight(if (window.compactHeader) 1f else 0.94f).imePadding()
+            .padding(horizontal = 16.dp, vertical = if (window.compactHeader) 4.dp else 0.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text(if (isNew) "Новый клиент" else initial.name, style = MaterialTheme.typography.headlineSmall,
                         color = colors.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text(if (isNew) "Добавление клиента" else "Настройки клиента", style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
+                    if (!window.compactHeader) Text(if (isNew) "Добавление клиента" else "Настройки клиента", style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
+                }
+                if (horizontalHeader) {
+                    OneUiSegmentedControl(options = sections.map { it.label }, selectedIndex = sections.indexOf(selectedSection),
+                        modifier = Modifier.weight(2f),
+                        onSelect = { index -> if (!state.saving) { focus.clearFocus(); chosen = sections[index] } })
                 }
                 IconButton(onClick = requestDismiss, enabled = !state.saving) {
                     Icon(Icons.Rounded.Close, "Закрыть настройки клиента", tint = colors.textSecondary)
                 }
             }
-            OneUiSegmentedControl(options = sections.map { it.label }, selectedIndex = sections.indexOf(selectedSection),
+            if (!horizontalHeader) OneUiSegmentedControl(options = sections.map { it.label }, selectedIndex = sections.indexOf(selectedSection),
                 onSelect = { index -> if (!state.saving) { focus.clearFocus(); chosen = sections[index] } })
             AnimatedContent(targetState = selectedSection, modifier = Modifier.weight(1f).fillMaxWidth().clipToBounds(),
                 transitionSpec = {

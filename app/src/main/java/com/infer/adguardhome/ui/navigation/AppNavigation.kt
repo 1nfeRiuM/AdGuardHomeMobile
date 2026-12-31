@@ -16,6 +16,12 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
@@ -31,6 +37,7 @@ import androidx.compose.material.icons.rounded.FilterAlt
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -40,6 +47,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.navigation.NavBackStackEntry
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -48,6 +56,9 @@ import com.infer.adguardhome.ui.clients.ClientsScreen
 import com.infer.adguardhome.ui.dashboard.DashboardScreen
 import com.infer.adguardhome.ui.filters.FiltersScreen
 import com.infer.adguardhome.ui.oneui.OneUiFloatingNavBar
+import com.infer.adguardhome.ui.oneui.OneUiSideNavRail
+import com.infer.adguardhome.ui.oneui.OneUiWindow
+import com.infer.adguardhome.ui.oneui.LocalOneUiWindow
 import com.infer.adguardhome.ui.oneui.OneUiNavItem
 import com.infer.adguardhome.ui.oneui.OneUiTheme
 import com.infer.adguardhome.ui.querylog.QueryLogScreen
@@ -105,40 +116,46 @@ fun AdGuardAppNavHost() {
     val navController = rememberNavController()
     val colors = OneUiTheme.colors
 
-    NavHost(
-        navController = navController,
-        startDestination = Routes.MAIN,
-        enterTransition = { oneUiPushEnter() },
-        exitTransition = { oneUiPushExit() },
-        popEnterTransition = { oneUiPopEnter() },
-        popExitTransition = { oneUiPopExit() },
-        modifier = Modifier
-            .fillMaxSize()
-            .background(colors.background),
-    ) {
-        composable(Routes.MAIN) {
-            MainTabsShell(
-                onOpenServers = { navController.navigate(Routes.SERVERS) },
-                onOpenGeneralSettings = { navController.navigate(Routes.SETTINGS_GENERAL) },
-                onOpenDnsSettings = { navController.navigate(Routes.SETTINGS_DNS) },
-                onOpenDhcpSettings = { navController.navigate(Routes.SETTINGS_DHCP) },
-                onOpenTlsSettings = { navController.navigate(Routes.SETTINGS_TLS) },
-            )
-        }
-        composable(Routes.SERVERS) {
-            ServersScreen(onNavigateBack = { navController.popBackStack() })
-        }
-        composable(Routes.SETTINGS_GENERAL) {
-            GeneralServerSettingsScreen(onNavigateBack = { navController.popBackStack() })
-        }
-        composable(Routes.SETTINGS_DNS) {
-            DnsSettingsScreen(onNavigateBack = { navController.popBackStack() })
-        }
-        composable(Routes.SETTINGS_DHCP) {
-            DhcpSettingsScreen(onNavigateBack = { navController.popBackStack() })
-        }
-        composable(Routes.SETTINGS_TLS) {
-            TlsSettingsScreen(onNavigateBack = { navController.popBackStack() })
+    // Keep the navigation tree in the same composition when the window rotates.
+    val configuration = LocalConfiguration.current
+    val window = OneUiWindow(configuration.screenWidthDp, configuration.screenHeightDp)
+    CompositionLocalProvider(LocalOneUiWindow provides window) {
+        NavHost(
+            navController = navController,
+            startDestination = Routes.MAIN,
+            enterTransition = { oneUiPushEnter() },
+            exitTransition = { oneUiPushExit() },
+            popEnterTransition = { oneUiPopEnter() },
+            popExitTransition = { oneUiPopExit() },
+            modifier = Modifier
+                .fillMaxSize()
+                .background(colors.background)
+                .then(if (window.landscape) Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)) else Modifier),
+        ) {
+            composable(Routes.MAIN) {
+                MainTabsShell(
+                    onOpenServers = { navController.navigate(Routes.SERVERS) },
+                    onOpenGeneralSettings = { navController.navigate(Routes.SETTINGS_GENERAL) },
+                    onOpenDnsSettings = { navController.navigate(Routes.SETTINGS_DNS) },
+                    onOpenDhcpSettings = { navController.navigate(Routes.SETTINGS_DHCP) },
+                    onOpenTlsSettings = { navController.navigate(Routes.SETTINGS_TLS) },
+                )
+            }
+            composable(Routes.SERVERS) {
+                ServersScreen(onNavigateBack = { navController.popBackStack() })
+            }
+            composable(Routes.SETTINGS_GENERAL) {
+                GeneralServerSettingsScreen(onNavigateBack = { navController.popBackStack() })
+            }
+            composable(Routes.SETTINGS_DNS) {
+                DnsSettingsScreen(onNavigateBack = { navController.popBackStack() })
+            }
+            composable(Routes.SETTINGS_DHCP) {
+                DhcpSettingsScreen(onNavigateBack = { navController.popBackStack() })
+            }
+            composable(Routes.SETTINGS_TLS) {
+                TlsSettingsScreen(onNavigateBack = { navController.popBackStack() })
+            }
         }
     }
 }
@@ -191,67 +208,74 @@ private fun MainTabsShell(
         animateToTab(0)
     }
 
-    Box(modifier = Modifier.fillMaxSize()) {
-        HorizontalPager(
-            state = pagerState,
-            beyondViewportPageCount = 4, // Keep all 5 top-level tabs warm in memory for instant 120fps sliding!
-            key = { TopLevelNavItems[it].route },
-            modifier = Modifier.fillMaxSize(),
-        ) { page ->
-            when (page) {
-                0 -> DashboardScreen(
-                    onOpenServers = onOpenServers,
-                    onOpenQuickActions = { showQuickActions = true },
-                    onOpenQueryLogWithSearch = { query ->
-                        pendingQueryLogSearch = query
-                        animateToTab(1)
+    val sideNav = LocalOneUiWindow.current.sideNavigation
+    Row(modifier = Modifier.fillMaxSize()) {
+        if (sideNav) {
+            OneUiSideNavRail(TopLevelNavItems, pagerState.currentPage, ::animateToTab)
+        }
+        // The pager remains the same child in both orientations; only the dock changes.
+        Box(modifier = Modifier.weight(1f).fillMaxSize()) {
+            HorizontalPager(
+                state = pagerState,
+                beyondViewportPageCount = 4, // Keep all 5 top-level tabs warm in memory for instant 120fps sliding!
+                key = { TopLevelNavItems[it].route },
+                modifier = Modifier.fillMaxSize(),
+            ) { page ->
+                when (page) {
+                    0 -> DashboardScreen(
+                        onOpenServers = onOpenServers,
+                        onOpenQuickActions = { showQuickActions = true },
+                        onOpenQueryLogWithSearch = { query ->
+                            pendingQueryLogSearch = query
+                            animateToTab(1)
+                        },
+                    )
+                    1 -> QueryLogScreen(
+                        initialSearch = pendingQueryLogSearch,
+                        onClearInitialSearch = { pendingQueryLogSearch = "" },
+                    )
+                    2 -> FiltersScreen()
+                    3 -> ClientsScreen()
+                    else -> SettingsScreen(
+                        onOpenServers = onOpenServers,
+                        onOpenGeneralSettings = onOpenGeneralSettings,
+                        onOpenDnsSettings = onOpenDnsSettings,
+                        onOpenDhcpSettings = onOpenDhcpSettings,
+                        onOpenTlsSettings = onOpenTlsSettings,
+                    )
+                }
+            }
+
+            if (showQuickActions) {
+                QuickActionsSheet(
+                    onDismiss = { showQuickActions = false },
+                    onOpen = { action ->
+                        showQuickActions = false
+                        when (action) {
+                            QuickDestination.DASHBOARD -> animateToTab(0)
+                            QuickDestination.QUERY_LOG -> animateToTab(1)
+                            QuickDestination.FILTERS -> animateToTab(2)
+                            QuickDestination.CLIENTS -> animateToTab(3)
+                            QuickDestination.SETTINGS -> animateToTab(4)
+                            QuickDestination.SERVERS -> onOpenServers()
+                            QuickDestination.GENERAL -> onOpenGeneralSettings()
+                            QuickDestination.DNS -> onOpenDnsSettings()
+                            QuickDestination.DHCP -> onOpenDhcpSettings()
+                            QuickDestination.TLS -> onOpenTlsSettings()
+                        }
                     },
                 )
-                1 -> QueryLogScreen(
-                    initialSearch = pendingQueryLogSearch,
-                    onClearInitialSearch = { pendingQueryLogSearch = "" },
-                )
-                2 -> FiltersScreen()
-                3 -> ClientsScreen()
-                else -> SettingsScreen(
-                    onOpenServers = onOpenServers,
-                    onOpenGeneralSettings = onOpenGeneralSettings,
-                    onOpenDnsSettings = onOpenDnsSettings,
-                    onOpenDhcpSettings = onOpenDhcpSettings,
-                    onOpenTlsSettings = onOpenTlsSettings,
-                )
             }
-        }
 
-        if (showQuickActions) {
-            QuickActionsSheet(
-                onDismiss = { showQuickActions = false },
-                onOpen = { action ->
-                    showQuickActions = false
-                    when (action) {
-                        QuickDestination.DASHBOARD -> animateToTab(0)
-                        QuickDestination.QUERY_LOG -> animateToTab(1)
-                        QuickDestination.FILTERS -> animateToTab(2)
-                        QuickDestination.CLIENTS -> animateToTab(3)
-                        QuickDestination.SETTINGS -> animateToTab(4)
-                        QuickDestination.SERVERS -> onOpenServers()
-                        QuickDestination.GENERAL -> onOpenGeneralSettings()
-                        QuickDestination.DNS -> onOpenDnsSettings()
-                        QuickDestination.DHCP -> onOpenDhcpSettings()
-                        QuickDestination.TLS -> onOpenTlsSettings()
-                    }
-                },
+            if (!sideNav) OneUiFloatingNavBar(
+                items = TopLevelNavItems,
+                selectedIndex = pagerState.currentPage,
+                pageProgress = { pagerState.currentPage + pagerState.currentPageOffsetFraction },
+                onSelectIndex = ::animateToTab,
+                onScrubProgress = { scrubProgress.value = it },
+                onScrubEnd = ::animateToTab,
+                modifier = Modifier.align(Alignment.BottomCenter),
             )
         }
-
-        OneUiFloatingNavBar(
-            items = TopLevelNavItems,
-            selectedIndex = pagerState.currentPage,
-            pageProgress = { pagerState.currentPage + pagerState.currentPageOffsetFraction },
-            onSelectIndex = ::animateToTab,
-            onScrubProgress = { scrubProgress.value = it },
-            onScrubEnd = ::animateToTab,
-            modifier = Modifier.align(Alignment.BottomCenter),
-        )
     }
 }

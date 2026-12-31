@@ -15,8 +15,8 @@ android {
         applicationId = "com.infer.adguardhome"
         minSdk = 26
         targetSdk = 35
-        versionCode = 16
-        versionName = "1.0.15"
+        versionCode = 18
+        versionName = "1.0.17"
 
         buildConfigField("String", "GITHUB_REPO", "\"1nfeRiuM/AdGuardHomeOneUI\"")
 

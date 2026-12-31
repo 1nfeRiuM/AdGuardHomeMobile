@@ -4,6 +4,7 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -32,6 +33,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
@@ -56,6 +58,7 @@ fun SettingsScreen(
     val appSettings by viewModel.appSettings.collectAsStateWithLifecycle()
     val updateState by updateViewModel.state.collectAsStateWithLifecycle()
     val colors = OneUiTheme.colors
+    val window = LocalOneUiWindow.current
     val context = LocalContext.current
 
     LaunchedEffect(state.activeServer?.id) {
@@ -69,7 +72,7 @@ fun SettingsScreen(
         onRefresh = { viewModel.refreshAll() },
     ) {
         // Active Server Section
-        item {
+        val connectionCard: @Composable () -> Unit = {
             OneUiSectionHeader("Подключение")
             OneUiGroupCard {
                 OneUiListRow(
@@ -84,7 +87,7 @@ fun SettingsScreen(
         }
 
         // Server Configuration Sections (All AdGuard Home modules)
-        item {
+        val serverCard: @Composable () -> Unit = {
             OneUiSectionHeader("Управление сервером AdGuard Home")
             OneUiGroupCard {
                 OneUiListRow(
@@ -130,7 +133,7 @@ fun SettingsScreen(
         }
 
         // Appearance & One UI Customization
-        item {
+        val appearanceCard: @Composable () -> Unit = {
             OneUiSectionHeader("Оформление One UI")
             OneUiGroupCard(contentPadding = PaddingValues(18.dp)) {
                 Text(
@@ -170,7 +173,7 @@ fun SettingsScreen(
         }
 
         // Behavior & Security
-        item {
+        val securityCard: @Composable () -> Unit = {
             OneUiSectionHeader("Приложение и безопасность")
             OneUiGroupCard {
                 OneUiListRow(
@@ -205,7 +208,7 @@ fun SettingsScreen(
         }
 
         // About & GitHub Auto-Updates
-        item {
+        val updatesCard: @Composable () -> Unit = {
             OneUiSectionHeader("Обновления и о приложении")
             OneUiGroupCard {
                 OneUiSwitchRow(
@@ -266,6 +269,28 @@ fun SettingsScreen(
                     },
                 )
             }
+        }
+        if (window.twoColumnDashboard) {
+            item(key = "landscape_settings") {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Column(Modifier.weight(1f)) {
+                        connectionCard()
+                        serverCard()
+                    }
+                    Column(Modifier.weight(1f)) {
+                        appearanceCard()
+                        securityCard()
+                    }
+                }
+            }
+            item(key = "settings_updates") { updatesCard() }
+        } else {
+            item(key = "settings_connection") { connectionCard() }
+            item(key = "settings_server") { serverCard() }
+            item(key = "settings_appearance") { appearanceCard() }
+            item(key = "settings_security") { securityCard() }
+            item(key = "settings_updates") { updatesCard() }
         }
     }
 

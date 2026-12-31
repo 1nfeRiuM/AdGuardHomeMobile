@@ -80,6 +80,7 @@ fun QueryLogScreen(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val colors = OneUiTheme.colors
+    val inlineFilters = LocalOneUiWindow.current.inlineFilters
     val clipboard = LocalClipboardManager.current
     val listState = rememberLazyListState()
 
@@ -133,20 +134,24 @@ fun QueryLogScreen(
             }
         },
         pinnedSubHeader = {
-            OneUiSearchBar(
-                query = state.search,
-                onQueryChange = viewModel::onSearchChanged,
-                placeholder = "Поиск по домену или клиенту...",
-            )
-            Spacer(Modifier.height(8.dp))
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(queryLogFilters) { (code, label) ->
-                    OneUiFilterChip(
-                        label = label,
-                        selected = state.statusFilter == code,
-                        onClick = { viewModel.onStatusFilterSelected(code) },
-                    )
+            val filterItems: @Composable (Modifier) -> Unit = { modifier ->
+                LazyRow(modifier = modifier, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    items(queryLogFilters, key = { it.first }) { (code, label) ->
+                        OneUiFilterChip(label = label, selected = state.statusFilter == code,
+                            onClick = { viewModel.onStatusFilterSelected(code) })
+                    }
                 }
+            }
+            if (inlineFilters) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OneUiSearchBar(state.search, viewModel::onSearchChanged, "Домен или клиент…", Modifier.weight(0.9f))
+                    filterItems(Modifier.weight(1.1f))
+                }
+            } else {
+                OneUiSearchBar(state.search, viewModel::onSearchChanged, "Поиск по домену или клиенту...")
+                Spacer(Modifier.height(8.dp))
+                filterItems(Modifier.fillMaxWidth())
             }
         },
     ) {

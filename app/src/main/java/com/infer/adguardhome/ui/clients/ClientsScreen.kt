@@ -66,6 +66,7 @@ private data class EditRequest(val initial: ClientDto, val originalName: String?
 fun ClientsScreen(viewModel: ClientsViewModel = hiltViewModel()) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val colors = OneUiTheme.colors
+    val inlineFilters = LocalOneUiWindow.current.inlineFilters
     var search by rememberSaveable { mutableStateOf("") }
     var scope by rememberSaveable { mutableStateOf(ClientListScope.ALL.name) }
     var sort by rememberSaveable { mutableStateOf(ClientSort.NAME.name) }
@@ -106,10 +107,19 @@ fun ClientsScreen(viewModel: ClientsViewModel = hiltViewModel()) {
             }
         },
         pinnedSubHeader = {
-            OneUiSearchBar(query = search, onQueryChange = { search = it }, placeholder = "Имя, ClientID, IP, MAC, тег…")
-            Spacer(Modifier.height(6.dp))
-            OneUiSegmentedControl(options = ClientListScope.entries.map { it.label }, selectedIndex = scopeValue.ordinal,
-                onSelect = { scope = ClientListScope.entries[it].name })
+            if (inlineFilters) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OneUiSearchBar(search, { search = it }, "Имя, ClientID, IP, тег…", Modifier.weight(0.9f))
+                    OneUiSegmentedControl(options = ClientListScope.entries.map { it.label }, selectedIndex = scopeValue.ordinal,
+                        onSelect = { scope = ClientListScope.entries[it].name }, modifier = Modifier.weight(1.1f))
+                }
+            } else {
+                OneUiSearchBar(query = search, onQueryChange = { search = it }, placeholder = "Имя, ClientID, IP, MAC, тег…")
+                Spacer(Modifier.height(6.dp))
+                OneUiSegmentedControl(options = ClientListScope.entries.map { it.label }, selectedIndex = scopeValue.ordinal,
+                    onSelect = { scope = ClientListScope.entries[it].name })
+            }
         },
     ) {
         state.message?.let { msg ->
@@ -208,6 +218,7 @@ private fun PersistentClientRow(
         ClientPolicyState.CONFIGURED -> colors.adGuardGreen
         ClientPolicyState.NONE -> colors.textSecondary
     }
+    val inlineProxy = LocalOneUiWindow.current.inlineFilters
     val proxyAvailable = supportsSniProxy && client.ids.any(clientLabel::matches)
     val proxyEnabled = client.policy?.sniProxy?.enabled == true
     val hosts = dotHosts(client.ids, dotServer)
@@ -231,10 +242,15 @@ private fun PersistentClientRow(
                     if (p.daily > 0 && client.usage != null) ClientBadge("${formatCompactCount(client.usage.today)}/${formatCompactCount(p.daily)} · сутки", statusColor)
                 }
             }
-            if (proxyAvailable) {
+            if (proxyAvailable && !inlineProxy) {
                 OneUiFilterChip(if (proxyEnabled) "SNI-прокси: вкл." else "SNI-прокси: выкл.", proxyEnabled,
                     onToggleProxy, enabled = canEdit, horizontalPadding = 12.dp)
             }
+        }
+        if (proxyAvailable && inlineProxy) {
+            Spacer(Modifier.width(6.dp))
+            OneUiFilterChip(if (proxyEnabled) "SNI-прокси: вкл." else "SNI-прокси: выкл.", proxyEnabled,
+                onToggleProxy, enabled = canEdit, horizontalPadding = 12.dp)
         }
         Box {
             IconButton(onClick = { expanded = true }) { Icon(Icons.Rounded.MoreVert, "Действия: ${client.name}", tint = colors.textSecondary) }

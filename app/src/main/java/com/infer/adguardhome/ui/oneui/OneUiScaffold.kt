@@ -18,12 +18,16 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
@@ -73,6 +77,9 @@ fun OneUiCollapsingScaffold(
     content: LazyListScope.() -> Unit = {},
 ) {
     val colors = OneUiTheme.colors
+    val window = LocalOneUiWindow.current
+    val compact = window.compactHeader
+    val effectiveBottom = if (window.sideNavigation) minOf(bottomPadding, 22.dp) else bottomPadding
 
     fun collapseProgress(): Float = if (listState.firstVisibleItemIndex > 0) {
         1f
@@ -92,7 +99,7 @@ fun OneUiCollapsingScaffold(
                     .fillMaxWidth()
                     .background(colors.background)
                     .windowInsetsPadding(WindowInsets.statusBars)
-                    .height(54.dp)
+                    .height(if (compact) 48.dp else 54.dp)
                     .padding(horizontal = 8.dp),
             ) {
                 Row(
@@ -120,7 +127,7 @@ fun OneUiCollapsingScaffold(
                         modifier = Modifier
                             .weight(1f)
                             .graphicsLayer {
-                                alpha = ((collapseProgress() - 0.55f) / 0.45f).coerceIn(0f, 1f)
+                                alpha = if (compact) 1f else ((collapseProgress() - 0.55f) / 0.45f).coerceIn(0f, 1f)
                             },
                     )
 
@@ -136,7 +143,7 @@ fun OneUiCollapsingScaffold(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 4.dp),
+                        .padding(horizontal = if (compact) 12.dp else 16.dp, vertical = if (compact) 2.dp else 4.dp),
                     content = pinnedSubHeader,
                 )
             }
@@ -145,17 +152,36 @@ fun OneUiCollapsingScaffold(
             fun RenderList(targetListState: LazyListState, listContent: LazyListScope.() -> Unit) {
                 LazyColumn(
                     state = targetListState,
-                    modifier = Modifier.fillMaxSize(),
+                    modifier = Modifier.fillMaxSize().then(
+                        if (window.sideNavigation) Modifier.windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Bottom))
+                        else Modifier
+                    ),
                     contentPadding = PaddingValues(
-                        start = 16.dp,
-                        end = 16.dp,
+                        start = if (compact) 12.dp else 16.dp,
+                        end = if (compact) 12.dp else 16.dp,
                         top = 0.dp,
-                        bottom = bottomPadding,
+                        bottom = effectiveBottom,
                     ),
                 ) {
                     // One UI Expandable Viewing Area (item 0)
                     item(key = "__oneui_expanded_header__", contentType = "header") {
-                        Column(
+                        if (compact) {
+                            if (!subtitle.isNullOrBlank() || headerBadge != null) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 6.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                ) {
+                                    if (!subtitle.isNullOrBlank()) {
+                                        Text(subtitle, style = MaterialTheme.typography.bodySmall, color = colors.textSecondary,
+                                            modifier = Modifier.weight(1f), maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                    } else Spacer(Modifier.weight(1f))
+                                    headerBadge?.let { badge ->
+                                        Box(Modifier.widthIn(max = 180.dp)) { badge() }
+                                    }
+                                }
+                            } else Spacer(Modifier.height(2.dp))
+                        } else Column(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(top = 20.dp, bottom = 18.dp)
@@ -233,7 +259,7 @@ fun OneUiCollapsingScaffold(
             }
         }
 
-        Box(
+        if (!window.sideNavigation) Box(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .fillMaxWidth()
@@ -249,7 +275,7 @@ fun OneUiCollapsingScaffold(
             Box(
                 modifier = Modifier
                     .align(Alignment.BottomEnd)
-                    .padding(end = 20.dp, bottom = bottomPadding - 8.dp)
+                    .padding(end = 20.dp, bottom = (effectiveBottom - 8.dp).coerceAtLeast(8.dp))
             ) {
                 floatingActionButton()
             }

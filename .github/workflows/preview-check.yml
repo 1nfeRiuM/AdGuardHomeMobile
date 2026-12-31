@@ -2,7 +2,7 @@ name: Verify One UI preview (no publication)
 
 on:
   push:
-    branches: ['preview/sni-proxy-v1.0.15']
+    branches: ['preview/landscape-v1.0.17']
   workflow_dispatch:
 
 permissions:
@@ -14,7 +14,7 @@ concurrency:
 
 jobs:
   verify:
-    if: github.repository == '1nfeRiuM/AdGuardHomeOneUI' && github.ref == 'refs/heads/preview/sni-proxy-v1.0.15'
+    if: github.repository == '1nfeRiuM/AdGuardHomeOneUI' && github.ref == 'refs/heads/preview/landscape-v1.0.17'
     runs-on: ubuntu-latest
     timeout-minutes: 40
     steps:
@@ -88,29 +88,29 @@ jobs:
           set -euo pipefail
           cat > "$RUNNER_TEMP/preview-transport.pem" <<'PEM'
           -----BEGIN CERTIFICATE-----
-          MIIEMzCCApugAwIBAgIUcVTyTICKjTSJ2lvDvj1SB77/SKowDQYJKoZIhvcNAQEL
-          BQAwKTEnMCUGA1UEAwweT25lVUktcHJldmlldy0xLjAuMTUtdHJhbnNwb3J0MB4X
-          DTI2MTIzMTEzMDYwMFoXDTI3MDEzMDEzMDYwMFowKTEnMCUGA1UEAwweT25lVUkt
-          cHJldmlldy0xLjAuMTUtdHJhbnNwb3J0MIIBojANBgkqhkiG9w0BAQEFAAOCAY8A
-          MIIBigKCAYEAz+mBGAnXnHWx+CjH7D+hnzd9TmUEGoqf33RuadGLHFi57ieSVzAE
-          Klj27/MXjIsvv1V3GHIY7Zd4f+dYy5NuRTFNAdUNcR9jJdHVDXP51SnwZy3IDHkU
-          bn3nfM1zxdUrjKkzHDZhBLNv+HCB9ulQ52u9typyyBbFEl/VDLZXd2/5bSB+QJh1
-          znEO6uFWKZe+ni89VdoR7qVMfXajO2/VOc89DfXYo4KdiI1raaTwakfz0vfh+p7K
-          5UkaSOJLtouyB77/YZbjPN0qklwtRlgPdh1y3ZjrmfQqJK4MmbNf839z36jqpxCL
-          9JIQKRrGH3W+4Y/9KS9aMXQCsTgVs06ZiX5Y0J9kn2Ox/wg9hIYEMFkgKRXFNqcr
-          iedVyD1zZwm/8SKMaASmM0fBZEpSk7/QCTgzq3fXv1aOikjNE2eSc+QbFD1KrWJh
-          f0JO8uWNMbh0Aiw+c/1c1U40KiKVajzNGIxOxSWkco+oujVLOYo8IIlKYbGXywGA
-          4MrMhydEt0GfAgMBAAGjUzBRMB0GA1UdDgQWBBSdQRyBBTbsbf36l93mE8V6oSRa
-          MTAfBgNVHSMEGDAWgBSdQRyBBTbsbf36l93mE8V6oSRaMTAPBgNVHRMBAf8EBTAD
-          AQH/MA0GCSqGSIb3DQEBCwUAA4IBgQDGdDhvrWM0GgrzyRUy0z75TIb55heY3aRg
-          a5ziL7MMIPoEFn8AlyBTk1FF/bEdTIcdVdSly8Uy5B7+C2ePp6qX2gY5Lh2MEVl4
-          jsPEKsUnpSa1qWTPJgjY1VULo/jwqkhLmvwys4CqlEbOB8IPlqrW0oXq9MEZG2p8
-          qeh6NGagkW9r2TVg9EH41VZMFAMUniz8b7na9Fs6naEu4EACa/a6uyhLGKIfl/Vf
-          gviExdr1+ktU73rkelNQnR3zi22Px7hvDu3bz5J1+fDTuQZSt3IxgN4h2rVGW+EH
-          Q7ac9Y501pT9BFILJBixMv55FnjJGz2SAc08Z6dz9f2s5P0nOja2i8M3/sJcVLzL
-          s2XzDwLFGWQRqvn3z//GqiO5cS1gFQLMkwsAQzz+mM5eqRAwK6jD59WbWD5odsAq
-          51LrTqxg/pmBl25S3Fy+UYm02j5HBg1PvLrSUx59hOTZ9mf/bKgLZ9f5PJ3CSb/D
-          DkQH8pPx32CIKp/zdYmjBAee9fqdmtM=
+          MIIERzCCAq+gAwIBAgIUKo3IOETHKTEo5dBHaDIGChizl70wDQYJKoZIhvcNAQEL
+          BQAwMzExMC8GA1UEAwwoT25lVUktcHJldmlldy0xLjAuMTctbGFuZHNjYXBlLXRy
+          YW5zcG9ydDAeFw0yNjEyMzExMzMzNDVaFw0yNzAxMzAxMzMzNDVaMDMxMTAvBgNV
+          BAMMKE9uZVVJLXByZXZpZXctMS4wLjE3LWxhbmRzY2FwZS10cmFuc3BvcnQwggGi
+          MA0GCSqGSIb3DQEBAQUAA4IBjwAwggGKAoIBgQDanKf0Cp2UOUgFGn5xrZfPN0Pn
+          JJdqqhZotU9BlxmP/+mkIi0eK57Aqp0nOLiMgD+VrPhMYewdmCqfIc0wvFnct9k9
+          bX9WXfEVtFjY850docEY/rIc8bIbgHfgHNcBw/LHCavy02KXQmxWGffjFanZZfL8
+          2TRnl0UL5TrIZaxLuZpEF5zxeutpS+SuTUPRCN5dimgraAxik79bIUN/bgdvcZU0
+          Vr9M18KsLH1YvBHpTO+zBxzHf40XMlJViVvmkBmOJxCheHLRNbweUZ+NAQM3LxMr
+          4v+JWhWKDz+0bQTzU4EwZvmFtLe5RfKCjT99fksIkjAXPnZaJJrfbCjj34/mR/qc
+          tCkmwn28y8L7Y0JugLz7QtyqW8f7LgXSYDEn23cbnIkNoGCZqhDSoLkateDTwYzz
+          VxJM3IgO52TFVFMAdCrb7De/DfTTbhtr/QCoZnRocbnTkseoQMXPRkS7gNK8F2dl
+          LYbbgWwgeWCMFO6LrZtJWY9CMMoPXkxP72fbQdsCAwEAAaNTMFEwHQYDVR0OBBYE
+          FCJF81Yah0BDMChzIaAuobYo/vuJMB8GA1UdIwQYMBaAFCJF81Yah0BDMChzIaAu
+          obYo/vuJMA8GA1UdEwEB/wQFMAMBAf8wDQYJKoZIhvcNAQELBQADggGBAAsSEmIV
+          aZjOwHTjrg3yxp73IbjBRe9FYHLzuWpNyZy9KfF0pl2ATJZrzLTVKWG3chv0C6BB
+          +dUMfDw5Ckfgf8XIcz1dM8F7ERp5ynTQIULoo6YWYacE5TgNQ0aPI3dgab+H7+km
+          uw63ApZVmigfWtbdsr0AOIM7GGX+4co1vUNjoSEAEHTfCMtXHEZ0dThn9Klhkx5g
+          gMQp3sBrMeaz5qnHORoIytzX6lzlXzM71smVcyYlgCKwdSJZ1tuT5FleS3/2hTSf
+          M+CQe6zKm4S3ZGgG8cHnnayxML8AqU5TnG6+NbTV/Okdg9v0C2xE747jXcK8lE7c
+          dVgFeOM7SDdO1zXXrLMibOBZAlLjjNzdsqoRzYuI1NiH7BObYBeHi4qW4oxGpX27
+          OSkNIkVoLOa/Gieo/b/uRGqgFCgwtdUX7posEZNFoaFGOSLsla5RsN3DoxRy+cBg
+          rHm7V+3hsXBfZD4IJkSIJMaIHtffffOT9EdRfNv9OmM9guUFL9zaXkb/fA==
           -----END CERTIFICATE-----
           PEM
           openssl cms -encrypt -binary -aes-256-cbc \
@@ -121,7 +121,7 @@ jobs:
       - name: Upload encrypted preview artifact
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: oneui-v1.0.15-encrypted-preview
+          name: oneui-v1.0.17-encrypted-preview
           path: ${{ runner.temp }}/oneui-preview.apk.cms
           retention-days: 1
           if-no-files-found: error
